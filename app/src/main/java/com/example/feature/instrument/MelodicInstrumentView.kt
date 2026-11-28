@@ -68,6 +68,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -238,7 +245,8 @@ fun MelodicInstrumentView(
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .fillMaxHeight()
-                                .horizontalScroll(tabScrollState),
+                                .horizontalScroll(tabScrollState)
+                                .automationId("instrument.tabs"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Device Tab (waveform/synth icon only)
@@ -742,7 +750,8 @@ private fun SubtractiveSynthControls(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("instrument.synth.presets"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -782,25 +791,50 @@ private fun SubtractiveSynthControls(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("instrument.synth.chips"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ChipButton("O1: ${waves.getOrElse(params.osc1Wave) { "Saw" }}", accent) {
+                ChipButton(
+                    "O1: ${waves.getOrElse(params.osc1Wave) { "Saw" }}",
+                    accent,
+                    automationId = "instrument.synth.osc1"
+                ) {
                     onUpdate { it.copy(osc1Wave = (it.osc1Wave + 1) % 4) }
                 }
-                ChipButton("O2: ${waves.getOrElse(params.osc2Wave) { "Sqr" }}", accent) {
+                ChipButton(
+                    "O2: ${waves.getOrElse(params.osc2Wave) { "Sqr" }}",
+                    accent,
+                    automationId = "instrument.synth.osc2"
+                ) {
                     onUpdate { it.copy(osc2Wave = (it.osc2Wave + 1) % 4) }
                 }
-                ChipButton(filters.getOrElse(params.filterType) { "LPF" }, accent) {
+                ChipButton(
+                    filters.getOrElse(params.filterType) { "LPF" },
+                    accent,
+                    automationId = "instrument.synth.filterType"
+                ) {
                     onUpdate { it.copy(filterType = (it.filterType + 1) % 3) }
                 }
-                ChipButton("Sub ${(params.subLevel * 100).roundToInt()}%", tokens.textSecondary) {
+                ChipButton(
+                    "Sub ${(params.subLevel * 100).roundToInt()}%",
+                    tokens.textSecondary,
+                    automationId = "instrument.synth.sub"
+                ) {
                     onUpdate { it.copy(subLevel = if (it.subLevel > 0.5f) 0f else it.subLevel + 0.25f) }
                 }
-                ChipButton("Glide ${(params.glide * 100).roundToInt()}%", tokens.textSecondary) {
+                ChipButton(
+                    "Glide ${(params.glide * 100).roundToInt()}%",
+                    tokens.textSecondary,
+                    automationId = "instrument.synth.glide"
+                ) {
                     onUpdate { it.copy(glide = if (it.glide > 0.5f) 0f else it.glide + 0.25f) }
                 }
-                ChipButton("LFO ${(params.lfoDepth * 100).roundToInt()}%", tokens.textSecondary) {
+                ChipButton(
+                    "LFO ${(params.lfoDepth * 100).roundToInt()}%",
+                    tokens.textSecondary,
+                    automationId = "instrument.synth.lfo"
+                ) {
                     onUpdate { it.copy(lfoDepth = if (it.lfoDepth > 0.5f) 0f else it.lfoDepth + 0.2f) }
                 }
             }
@@ -915,29 +949,57 @@ private fun MelodicSamplerControls(
                 RotaryKnob("Cutoff", params.cutoff, { v -> onUpdate { it.copy(cutoff = v) } }, accent, modifier = Modifier.weight(1f), size = knobSize, defaultValue = 0.95f)
             }
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("instrument.sampler.chips"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ChipButton(if (params.loopEnabled) "Loop: ON" else "Loop: OFF", if (params.loopEnabled) accent else tokens.textSecondary) {
+                ChipButton(
+                    if (params.loopEnabled) "Loop: ON" else "Loop: OFF",
+                    if (params.loopEnabled) accent else tokens.textSecondary,
+                    automationId = "instrument.sampler.loop"
+                ) {
                     onUpdate { it.copy(loopEnabled = !it.loopEnabled) }
                 }
-                ChipButton(if (params.reverse) "Rev: ON" else "Rev: OFF", if (params.reverse) accent else tokens.textSecondary) {
+                ChipButton(
+                    if (params.reverse) "Rev: ON" else "Rev: OFF",
+                    if (params.reverse) accent else tokens.textSecondary,
+                    automationId = "instrument.sampler.reverse"
+                ) {
                     onUpdate { it.copy(reverse = !it.reverse) }
                 }
-                ChipButton("Gain ${(params.gain * 100).roundToInt()}%", tokens.textSecondary) {
+                ChipButton(
+                    "Gain ${(params.gain * 100).roundToInt()}%",
+                    tokens.textSecondary,
+                    automationId = "instrument.sampler.gain"
+                ) {
                     onUpdate { it.copy(gain = if (it.gain >= 0.98f) 0.5f else (it.gain + 0.15f).coerceAtMost(1f)) }
                 }
-                ChipButton("Root: ${MusicalTheory.noteName(params.rootNote)}", tokens.textSecondary) {
+                ChipButton(
+                    "Root: ${MusicalTheory.noteName(params.rootNote)}",
+                    tokens.textSecondary,
+                    automationId = "instrument.sampler.root"
+                ) {
                     onUpdate { it.copy(rootNote = if (it.rootNote >= 72) 48 else it.rootNote + 1) }
                 }
-                ChipButton(if (hasSample) "Replace Sample" else "Browse Samples", accent, onClick = onBrowseSample)
+                ChipButton(
+                    if (hasSample) "Replace Sample" else "Browse Samples",
+                    accent,
+                    onClick = onBrowseSample,
+                    automationId = "instrument.sampler.browse"
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ChipButton(label: String, color: Color, onClick: () -> Unit) {
+private fun ChipButton(
+    label: String,
+    color: Color,
+    automationId: String? = null,
+    onClick: () -> Unit
+) {
     val tokens = LocalStudioTokens.current
     Box(
         modifier = Modifier
@@ -946,6 +1008,7 @@ private fun ChipButton(label: String, color: Color, onClick: () -> Unit) {
             .border(0.5.dp, tokens.border, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 5.dp)
+            .then(if (automationId != null) Modifier.automationId(automationId) else Modifier)
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = color)
     }
@@ -1078,7 +1141,26 @@ private fun MelodicMultitouchPads(
                                 .border(0.5.dp, if (cell.isRoot && !pressed) accent.copy(alpha = 0.45f) else tokens.border, RoundedCornerShape(2.dp))
                                 .padding(4.dp)
                                 .testTag("melodic_pad_${r}_${c}")
-                                .automationId("instrument.pad.${cell.midiNote}")
+                                .automationId("instrument.pad.${r}_${c}")
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "${cell.label} (row ${r + 1}, column ${c + 1})"
+                                    onClick {
+                                        latestOnNoteOn(cell.midiNote, 0.85f)
+                                        latestOnNoteOff(cell.midiNote)
+                                        true
+                                    }
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Press") {
+                                            latestOnNoteOn(cell.midiNote, 0.85f)
+                                            true
+                                        },
+                                        CustomAccessibilityAction("Release") {
+                                            latestOnNoteOff(cell.midiNote)
+                                            true
+                                        }
+                                    )
+                                }
                         ) {
                             if (showLabels) {
                                 Text(

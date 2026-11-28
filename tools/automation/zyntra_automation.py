@@ -9,6 +9,7 @@ Usage:
   python3 tools/automation/zyntra_automation.py inspect --no-elements
   python3 tools/automation/zyntra_automation.py execute --actions-file /tmp/actions.json
   python3 tools/automation/zyntra_automation.py screenshot --format jpeg
+  python3 tools/automation/zyntra_automation.py coverage
   python3 tools/automation/zyntra_automation.py measure
 """
 
@@ -131,6 +132,30 @@ def compact(result: dict[str, Any]) -> str:
         f"rev={result.get('revision')} ms={result.get('durationMs')} "
         f"summary={result.get('summary')}"
     )
+
+
+def coverage() -> None:
+    """Report authored-id coverage for the current screen (no screenshots, no mutation)."""
+    r = inspect(max_elements=120, elements=True)
+    state = r.get("state") or {}
+    elements = state.get("elements") or []
+    ids = [e["id"] for e in elements]
+    counts: dict[str, int] = {}
+    for e in elements:
+        counts[e.get("kind", "unknown")] = counts.get(e.get("kind", "unknown"), 0) + 1
+    derived = [e["id"] for e in elements if e.get("stable") is False]
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    print_json({
+        "screen": state.get("screen"),
+        "revision": state.get("revision"),
+        "elementCount": len(elements),
+        "authoredOrTestTag": len(elements) - len(derived),
+        "derived": len(derived),
+        "derivedIds": derived[:40],
+        "duplicateIds": duplicates,
+        "byKind": counts,
+        "truncated": state.get("truncated", False),
+    })
 
 
 def measure() -> None:
@@ -258,6 +283,7 @@ def main() -> int:
     p_shot.add_argument("--max-width", type=int, default=720)
 
     sub.add_parser("launch", help="Launch ZYNTRA and wait for MainActivity")
+    sub.add_parser("coverage", help="Report stable/derived element IDs on the current screen")
     sub.add_parser("measure", help="Measure app-side low-level vs batched workflows")
 
     args = parser.parse_args()
@@ -283,6 +309,8 @@ def main() -> int:
                            idempotency_key=args.idempotency_key))
     elif args.command == "screenshot":
         print_json(screenshot(args.format, args.max_width))
+    elif args.command == "coverage":
+        coverage()
     elif args.command == "measure":
         measure()
     return 0

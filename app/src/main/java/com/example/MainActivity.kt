@@ -41,9 +41,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -137,6 +140,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun NoteCraftApp(
     vm: StudioViewModel,
@@ -264,7 +268,8 @@ fun NoteCraftApp(
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(tokens.bg),
+            .background(tokens.bg)
+            .semantics { testTagsAsResourceId = true },
         containerColor = tokens.bg,
         contentWindowInsets = WindowInsets.safeDrawing
     ) { innerPadding ->

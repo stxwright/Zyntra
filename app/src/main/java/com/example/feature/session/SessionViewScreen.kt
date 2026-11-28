@@ -284,6 +284,7 @@ fun SessionViewScreen(
                     modifier = Modifier
                         .weight(1f)
                         .horizontalScroll(hScroll)
+                        .automationId("session.tracks.scroll")
                 ) {
                     set.tracks.forEachIndexed { ti, track ->
                         val accent = trackAccentColor(track.colorIndex)
@@ -410,6 +411,7 @@ fun SessionViewScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(vScroll)
+                    .automationId("session.grid.scroll")
             ) {
                 // Scene Launch Column
                 Column(modifier = Modifier.width(44.dp)) {
@@ -486,6 +488,7 @@ fun SessionViewScreen(
                     modifier = Modifier
                         .weight(1f)
                         .horizontalScroll(hScroll)
+                        .automationId("session.clips.scroll")
                 ) {
                     set.tracks.forEachIndexed { ti, track ->
                         val activeScene = telemetry.activeClips.getOrElse(ti) { -1 }

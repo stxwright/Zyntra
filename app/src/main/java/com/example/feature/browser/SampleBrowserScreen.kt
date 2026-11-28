@@ -185,7 +185,9 @@ fun SampleBrowserScreen(
             )
             Spacer(Modifier.height(6.dp))
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("sampleBrowser.categories.scroll"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 categories.forEach { cat ->
@@ -206,7 +208,9 @@ fun SampleBrowserScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            modifier = Modifier.weight(1f)
+                .padding(horizontal = 10.dp)
+                .automationId("sampleBrowser.list"),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(filtered, key = { it.id }) { s ->

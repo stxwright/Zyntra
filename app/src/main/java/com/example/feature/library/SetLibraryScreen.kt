@@ -247,7 +247,8 @@ fun SetLibraryScreen(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .automationId("project.list"),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(filteredProjects, key = { it.id }) { proj ->

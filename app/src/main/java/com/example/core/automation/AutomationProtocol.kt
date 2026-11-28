@@ -154,6 +154,62 @@ sealed class AutomationAction {
     ) : AutomationAction()
 
     @Serializable
+    @SerialName("setProgress")
+    data class SetProgress(
+        val id: String,
+        val value: Float,
+        override val expectedScreen: String? = null,
+        override val expectedRevision: Long? = null
+    ) : AutomationAction()
+
+    @Serializable
+    @SerialName("scrollToIndex")
+    data class ScrollToIndex(
+        val id: String,
+        val index: Int,
+        override val expectedScreen: String? = null,
+        override val expectedRevision: Long? = null
+    ) : AutomationAction()
+
+    /** Invokes the "Press" custom accessibility action (pads, keys, performance controls). */
+    @Serializable
+    @SerialName("press")
+    data class Press(
+        val id: String,
+        override val expectedScreen: String? = null,
+        override val expectedRevision: Long? = null
+    ) : AutomationAction()
+
+    /** Invokes the "Release" custom accessibility action. */
+    @Serializable
+    @SerialName("release")
+    data class Release(
+        val id: String,
+        override val expectedScreen: String? = null,
+        override val expectedRevision: Long? = null
+    ) : AutomationAction()
+
+    /** Press, hold for durationMs, then release. Always attempts release on cancellation. */
+    @Serializable
+    @SerialName("hold")
+    data class Hold(
+        val id: String,
+        val durationMs: Long = 250,
+        override val expectedScreen: String? = null,
+        override val expectedRevision: Long? = null
+    ) : AutomationAction()
+
+    /** Invokes any named custom accessibility action exposed by a control. */
+    @Serializable
+    @SerialName("custom")
+    data class Custom(
+        val id: String,
+        val label: String,
+        override val expectedScreen: String? = null,
+        override val expectedRevision: Long? = null
+    ) : AutomationAction()
+
+    @Serializable
     @SerialName("scroll")
     data class Scroll(
         /** Omit to scroll the largest scrollable container on screen. */
@@ -464,6 +520,7 @@ object AutomationLimits {
     const val MAX_ACTIONS = 32
     const val MAX_SCREENSHOTS_PER_REQUEST = 4
     const val MAX_WAIT_MS = 30_000L
+    const val MAX_HOLD_MS = 5_000L
     const val MAX_TIMEOUT_MS = 120_000L
     const val MIN_TIMEOUT_MS = 250L
     const val MAX_ELEMENTS = 120
@@ -512,6 +569,23 @@ internal fun validateAutomationRequest(request: AutomationRequest): AutomationEr
                     "limit_exceeded",
                     "waitFor timeout must be <= ${AutomationLimits.MAX_WAIT_MS} ms"
                 )
+            }
+            if (action is AutomationAction.Hold &&
+                (action.durationMs < 0 || action.durationMs > AutomationLimits.MAX_HOLD_MS)
+            ) {
+                return AutomationError(
+                    "limit_exceeded",
+                    "hold durationMs must be 0..${AutomationLimits.MAX_HOLD_MS}"
+                )
+            }
+            if (action is AutomationAction.SetProgress && !action.value.isFinite()) {
+                return AutomationError("invalid_argument", "setProgress value must be finite")
+            }
+            if (action is AutomationAction.ScrollToIndex && action.index < 0) {
+                return AutomationError("invalid_argument", "scrollToIndex index must be >= 0")
+            }
+            if (action is AutomationAction.Custom && action.label.isBlank()) {
+                return AutomationError("invalid_argument", "custom action label must not be blank")
             }
             if (action is AutomationAction.SetText && action.text.length > AutomationLimits.MAX_TEXT_LENGTH) {
                 return AutomationError("limit_exceeded", "setText text is too long")

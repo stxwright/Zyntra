@@ -346,7 +346,8 @@ fun PianoRollScreen(
                 .background(tokens.surface)
                 .border(0.5.dp, tokens.border)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 6.dp)
+                .automationId("piano.gridResolution.scroll"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -431,6 +432,7 @@ fun PianoRollScreen(
                     .weight(1f)
                     .fillMaxHeight()
                     .horizontalScroll(hScroll)
+                    .automationId("piano.ruler.scroll")
             ) {
                 Canvas(
                     modifier = Modifier
@@ -560,6 +562,7 @@ fun PianoRollScreen(
                     .fillMaxHeight()
                     .verticalScroll(vScroll)
                     .background(tokens.surface)
+                    .automationId("piano.keys.scroll")
             ) {
                 for (rowIdx in 0 until totalRows) {
                     val midi = maxMidi - rowIdx
@@ -657,6 +660,7 @@ fun PianoRollScreen(
                         }
                         .horizontalScroll(hScroll)
                         .verticalScroll(vScroll)
+                        .automationId("piano.notes.scroll")
                 ) {
                     Canvas(
                         modifier = Modifier
@@ -1055,7 +1059,11 @@ fun PianoRollScreen(
                     ) {
                         Text("VEL", style = MaterialTheme.typography.labelSmall, color = accent, fontSize = 9.sp)
                     }
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight().horizontalScroll(hScroll)) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .horizontalScroll(hScroll)
+                            .automationId("piano.velocity.scroll")
+                    ) {
                         Canvas(modifier = Modifier.width(canvasWidthDp).fillMaxHeight()) {
                             for (n in clip.notes) {
                                 val x = n.startBeat * beatPx
@@ -1159,7 +1167,8 @@ fun PianoRollScreen(
                 .height(42.dp)
                 .background(tokens.surfaceElevated)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp)
+                .automationId("piano.tools.scroll"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {

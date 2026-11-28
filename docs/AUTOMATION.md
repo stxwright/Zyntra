@@ -40,6 +40,7 @@ python3 tools/automation/zyntra_automation.py inspect
 python3 tools/automation/zyntra_automation.py inspect --no-elements
 python3 tools/automation/zyntra_automation.py execute --actions-file actions.json
 python3 tools/automation/zyntra_automation.py screenshot --format jpeg
+python3 tools/automation/zyntra_automation.py coverage
 python3 tools/automation/zyntra_automation.py measure
 ```
 
@@ -91,8 +92,14 @@ the action fails with `stale_screen` / `stale_target` before any UI mutation.
 {"type":"tap","id":"project.create","longPress":false}
 {"type":"tap","id":"project.delete.abc123","confirm":true}
 {"type":"setText","id":"project.name","text":"Night Drive","submit":false}
+{"type":"setProgress","id":"knob_filter_cutoff","value":0.7}
 {"type":"scroll","id":"optional.container","direction":"down","amount":0.8}
 {"type":"scrollTo","id":"project.item.abc","direction":"down","maxSteps":10}
+{"type":"scrollToIndex","id":"project.list","index":8}
+{"type":"press","id":"instrument.pad.2_2"}
+{"type":"release","id":"instrument.pad.2_2"}
+{"type":"hold","id":"drum.pad.0","durationMs":250}
+{"type":"custom","id":"knob_filter_cutoff","label":"Reset"}
 {"type":"back"}
 {"type":"waitFor","condition":{"type":"screenIs","screen":"session"},"timeoutMs":5000}
 {"type":"screenshot","format":"jpeg","maxWidth":720}
@@ -165,12 +172,17 @@ IDs are authored with a custom Compose semantics key, preserving existing `testT
 | Library | `project.create`, `project.name`, `project.create.confirm`, `project.item.<projectId>`, `project.open.<projectId>`, `project.preview.<projectId>` |
 | Session | `session.menu`, `project.save`, `project.export`, `transport.play` / `transport.stop`, `transport.restart`, `track.add`, `track.open.<trackId>`, `clip.slot.<trackId>.<scene>`, `scene.launch.<scene>` |
 | Piano roll | `piano.grid.canvas`, `piano.tool.draw`, `piano.note.deleteSelected`, `piano.quantize`, `piano.undo`, `piano.redo`, transport IDs |
-| Instruments | `instrument.tab.device`, `instrument.tab.fx1`, `instrument.pad.<midi>`, `instrument.capture`, `effect.slot.<slot>`, `effect.bypass`, `effect.param.<slot>.<index>` |
+| Instruments | `instrument.tab.device`, `instrument.tab.fx1`, `instrument.pad.<row>_<column>`, `instrument.capture`, `effect.slot.<slot>`, `effect.bypass`, `effect.param.<slot>.<index>` |
 | Mixer/export | `track.mute.<trackId>`, `track.solo.<trackId>`, `master.volume`, `export.wav`, `export.cancel` |
 
 Some ids are dynamic (`transport.play` vs `transport.stop`) so the next action is explicit.
 Untagged nodes receive derived `auto:...` ids with `stable: false`; the LLM should prefer authored
-ids.
+ids. Run `python3 tools/automation/zyntra_automation.py coverage` on a screen to see stable/derived
+counts, derived IDs, and duplicate IDs. Authored-ID expansion currently reports zero derived and
+zero duplicate IDs on all primary screens and the export dialog.
+
+`setProgress` values are in the target control's Compose range. Knobs use normalized `0..1`;
+standard sliders use their own value range.
 
 ## Inspection and revision semantics
 
@@ -200,7 +212,15 @@ re-inspect.
 - Batch stops on the first failure by default.
 - After an unexpected screen change, the batch stops unless the next action is a wait,
   screenshot, back, or explicitly expects the new screen.
-- UI actions never use coordinates. `tap`/`setText`/`scroll` invoke Compose semantics actions.
+- UI actions never use coordinates. `tap`/`setText`/`scroll`/`setProgress`/`scrollToIndex`
+  invoke Compose semantics actions. `press`/`release`/`hold` invoke named custom accessibility
+  actions exposed by performance pads and keys.
+- Knobs publish slider-style `progressBarRangeInfo`/`setProgress` semantics plus a `Reset`
+  custom action. Pads publish `tap` plus `Press`/`Release`, so note length and pad hold can be
+  automated without coordinates.
+- The root sets `testTagsAsResourceId = true`, so existing Compose test tags are also visible as
+  Android resource IDs to UiAutomator/Appium. The authored `automationId` remains the preferred
+  API identifier.
 - Destructive UI targets (`project.delete.*`, `track.menu.delete.*`, `clip.menu.delete.*`,
   `scene.menu.clear.*`, `effect.*.remove`, piano delete/clear) require `confirm: true` and a
   request-level `idempotencyKey`. Deleting through the UI is never silently confirmed.
@@ -229,11 +249,11 @@ Environment (actual run):
 
 | Workflow | RPC calls | Screenshots | Response bytes | Elapsed |
 |---|---:|---:|---:|---:|
-| Low-level UI (dialog flow) | 6 | 0 | 46,798–50,888 | 6.08–6.82 s |
-| Batched domain (create + wait + save, then inspect) | 2 | 0 | 28,062–28,067 | 2.03–2.07 s |
+| Low-level UI (dialog flow) | 6 | 0 | 46,656–56,288 | 6.17–6.74 s |
+| Batched domain (create + wait + save, then inspect) | 2 | 0 | 27,954–27,961 | 2.07–2.09 s |
 
-Mean app-side reduction: **66.7% fewer calls**, **42.7% fewer response bytes**, **67.3% less
-wall time** (6.27 s → 2.05 s). Explicit screenshot measurement: 720×1600 JPEG, 60,456 bytes, 55 ms
+Mean app-side reduction: **66.7% fewer calls**, **44.7% fewer response bytes**, **67.2% less
+wall time** (6.33 s → 2.08 s). Explicit screenshot measurement: 720×1600 JPEG, 60,456 bytes, 55 ms
 in one sample. No screenshots were needed in either measured workflow.
 
 Verification also covered, on the same emulator:
@@ -245,7 +265,11 @@ Verification also covered, on the same emulator:
 - WAV export to Downloads with `waitFor exportComplete`
 - explicit screenshot capture and pull
 - stale-revision rejection (`stale_target`) before a tap
-- three automation provider instrumentation tests (plus the existing example test), and the full
+- `setProgress`/`custom Reset` on a synth knob, `scrollToIndex` on the project list,
+  `press`/`release`/`hold` on drum and melodic pads
+- `coverage` reported **0 derived IDs and 0 duplicate IDs** on library, session, drum rack,
+  synth, piano roll, sample browser, settings, and the export dialog after authored-ID expansion
+- four automation provider instrumentation tests (plus the existing example test), and the full
   unit-test suite
 
 ## Limitations

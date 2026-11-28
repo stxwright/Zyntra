@@ -12,11 +12,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.example.core.automation.SemanticsIndex
+import com.example.core.design.RotaryKnob
+import com.example.ui.theme.NoteCraftTheme
 import com.example.core.automation.SemanticsInspector
 import com.example.core.automation.automationId
 import com.example.core.automation.automationSelected
@@ -106,6 +109,35 @@ class AutomationSemanticsTest {
         composeRule.waitForIdle()
         assertEquals(1, clicks)
         assertEquals("LLM Set", text)
+    }
+
+    @Test
+    fun `rotary knob exposes progress and reset semantics`() {
+        var received = 0f
+        composeRule.setContent {
+            NoteCraftTheme {
+                RotaryKnob(
+                    label = "Cutoff",
+                    value = 0.4f,
+                    onValueChange = { received = it },
+                    accentColor = Color.Red
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            val root = SemanticsInspector.readRoot(composeRule.activity) ?: error("No semantics root")
+            val index = SemanticsIndex(root)
+            val knob = index.matches("knob_cutoff").single()
+            val element = index.toElement(knob)
+            assertTrue(element.actions.contains("setProgress"))
+            assertTrue(element.actions.contains("reset"))
+            val setProgress = knob.node.config.getOrNull(SemanticsActions.SetProgress)
+            assertNotNull(setProgress)
+            assertTrue(setProgress!!.action?.invoke(0.82f) == true)
+        }
+        composeRule.waitForIdle()
+        assertTrue(received > 0.8f)
     }
 
     @Test

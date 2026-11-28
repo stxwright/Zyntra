@@ -82,7 +82,8 @@ fun EffectsChainEditor(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .automationId("effect.chain.scroll"),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -266,7 +267,8 @@ fun EffectEditorPanel(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("$automationPrefix.header.scroll"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -463,7 +465,9 @@ fun EffectEditorPanel(
         if (effect.type != EffectType.NONE && showTypeTitle) {
             Spacer(Modifier.height(5.dp))
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("$automationPrefix.presets.scroll"),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 presets.forEach { (pName, pVals) ->

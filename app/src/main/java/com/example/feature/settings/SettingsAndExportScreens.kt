@@ -92,7 +92,8 @@ fun SettingsScreen(
                 .widthIn(max = 720.dp)
                 .align(Alignment.CenterHorizontally)
                 .verticalScroll(rememberScrollState())
-                .padding(14.dp),
+                .padding(14.dp)
+                .automationId("settings.content.scroll"),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SettingsSection("Display & Theme") {
@@ -328,7 +329,9 @@ private fun <T> ChipSelectRow(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = tokens.textSecondary)
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .automationId("$automationIdPrefix.scroll"),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             options.forEach { (value, text) ->
@@ -506,7 +509,11 @@ fun MasterEffectsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Master Effects Chain (Up to 8)") },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .automationId("masterFx.scroll")
+            ) {
                 com.example.feature.instrument.EffectsChainEditor(
                     effects = masterEffects,
                     accentColor = TrackPalette[1],

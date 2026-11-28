@@ -79,6 +79,77 @@ class AutomationProviderInstrumentedTest {
     }
 
     @Test
+    fun providerExercisesProgressScrollAndPerformanceActions() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForLibrary()
+            val scrolled = call(
+                AutomationRequest(
+                    method = AutomationMethod.EXECUTE,
+                    execute = ExecuteOptions(
+                        actions = listOf(
+                            com.example.core.automation.AutomationAction.ScrollToIndex(
+                                id = "project.list",
+                                index = 8
+                            )
+                        )
+                    )
+                )
+            )
+            assertTrue("scrollToIndex: ${scrolled.summary}", scrolled.ok)
+
+            val opened = call(
+                AutomationRequest(
+                    method = AutomationMethod.EXECUTE,
+                    timeoutMs = 30_000,
+                    execute = ExecuteOptions(
+                        actions = listOf(
+                            com.example.core.automation.AutomationAction.Domain(
+                                com.example.core.automation.DomainOperation.OpenProject("demo_trap_sequence")
+                            ),
+                            com.example.core.automation.AutomationAction.WaitFor(
+                                com.example.core.automation.UiCondition.ScreenIs("session"),
+                                timeoutMs = 10_000
+                            ),
+                            com.example.core.automation.AutomationAction.Domain(
+                                com.example.core.automation.DomainOperation.OpenInstrument(1)
+                            ),
+                            com.example.core.automation.AutomationAction.WaitFor(
+                                com.example.core.automation.UiCondition.ScreenIs("instrument"),
+                                timeoutMs = 10_000
+                            )
+                        )
+                    )
+                )
+            )
+            assertTrue("open synth: ${opened.summary}", opened.ok)
+            val elementIds = opened.state?.elements.orEmpty().map { it.id }
+            assertTrue(elementIds.contains("knob_filter_cutoff"))
+
+            val progress = call(
+                AutomationRequest(
+                    method = AutomationMethod.EXECUTE,
+                    execute = ExecuteOptions(
+                        actions = listOf(
+                            com.example.core.automation.AutomationAction.SetProgress(
+                                "knob_filter_cutoff", 0.66f
+                            ),
+                            com.example.core.automation.AutomationAction.Custom(
+                                "knob_filter_cutoff", "Reset"
+                            ),
+                            com.example.core.automation.AutomationAction.Hold(
+                                "instrument.pad.2_2", 200
+                            )
+                        )
+                    )
+                )
+            )
+            assertTrue("progress/pad actions: ${progress.summary}", progress.ok)
+            assertEquals(3, progress.results.size)
+            assertTrue(progress.results.all { it.ok })
+        }
+    }
+
+    @Test
     fun providerRunsPianoRollEditingWorkflow() {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitForLibrary()

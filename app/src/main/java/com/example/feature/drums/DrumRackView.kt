@@ -70,6 +70,13 @@ import androidx.core.content.ContextCompat
 import com.example.core.audio.TransportTelemetryState
 import com.example.core.automation.automationId
 import com.example.core.automation.automationSelected
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.example.core.common.CaptureMode
 import com.example.core.common.GridResolution
 import com.example.core.common.NoteRepeatRate
@@ -422,7 +429,8 @@ fun DrumRackView(
                             .fillMaxHeight()
                             .background(tokens.surface)
                             .border(0.5.dp, tokens.border)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState())
+                            .automationId("drum.noteRepeat.scroll"),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         NoteRepeatRate.entries.forEach { rate ->
@@ -668,6 +676,25 @@ private fun DrumPadGrid4x4(
                                 .testTag("drum_pad_$padIdx")
                                 .automationId("drum.pad.$padIdx")
                                 .automationSelected(isSel)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = pad?.name ?: "Pad ${padIdx + 1}"
+                                    onClick {
+                                        latestOnPadDown(padIdx, 0.85f, 0f)
+                                        latestOnPadUp(padIdx)
+                                        true
+                                    }
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Press") {
+                                            latestOnPadDown(padIdx, 0.85f, 0f)
+                                            true
+                                        },
+                                        CustomAccessibilityAction("Release") {
+                                            latestOnPadUp(padIdx)
+                                            true
+                                        }
+                                    )
+                                }
                         ) {
                             Text(
                                 text = if (sixteenPitchMode) "${(padIdx - 5).let { if (it >= 0) "+$it" else "$it" }} st"
@@ -717,7 +744,8 @@ private fun PadParametersSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(rememberScrollState())
+                    .automationId("drum.kitPresets.scroll"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -752,6 +780,8 @@ private fun PadParametersSection(
                             .background(if (pad.muted) Color(0xFFF59E0B) else tokens.padIdle)
                             .clickable { onUpdate { it.copy(muted = !it.muted) } }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .automationId("drum.pad.mute")
+                            .automationSelected(pad.muted)
                     ) { Text("M", style = MaterialTheme.typography.labelSmall, color = if (pad.muted) Color.Black else tokens.textPrimary) }
 
                     Box(
@@ -760,6 +790,8 @@ private fun PadParametersSection(
                             .background(if (pad.reverse) accent else tokens.padIdle)
                             .clickable { onUpdate { it.copy(reverse = !it.reverse) } }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .automationId("drum.pad.reverse")
+                            .automationSelected(pad.reverse)
                     ) { Text("REV", style = MaterialTheme.typography.labelSmall, color = if (pad.reverse) Color.Black else tokens.textPrimary) }
 
                     Box(
@@ -768,6 +800,7 @@ private fun PadParametersSection(
                             .background(tokens.padIdle)
                             .clickable { onUpdate { it.copy(chokeGroup = (it.chokeGroup + 1) % 5) } }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .automationId("drum.pad.choke")
                     ) { Text("Chk:${if (pad.chokeGroup == 0) "Off" else pad.chokeGroup}", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -777,6 +810,7 @@ private fun PadParametersSection(
                             .background(tokens.padIdle)
                             .clickable { onUpdate { it.copy(colorIndex = (it.colorIndex + 1) % TrackPalette.size) } }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .automationId("drum.pad.color")
                     ) { Text("Color", style = MaterialTheme.typography.labelSmall, color = accent) }
                     Box(
                         modifier = Modifier
@@ -784,6 +818,7 @@ private fun PadParametersSection(
                             .background(tokens.padIdle)
                             .clickable(onClick = onRename)
                             .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .automationId("drum.pad.rename")
                     ) { Text("Rename", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary) }
                 }
             }
@@ -876,19 +911,19 @@ private fun PadSampleWaveformSection(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (hasSample) {
-                    IconButton(onClick = onPreviewSample, modifier = Modifier.size(34.dp).testTag("drum_sample_play_btn")) {
+                    IconButton(onClick = onPreviewSample, modifier = Modifier.size(34.dp).testTag("drum_sample_play_btn").automationId("drum.sample.preview")) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Audition Pad Sample", tint = accent, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = { zoomWaveform = !zoomWaveform }, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = { zoomWaveform = !zoomWaveform }, modifier = Modifier.size(34.dp).automationId("drum.sample.zoom")) {
                         Icon(Icons.Default.ZoomIn, contentDescription = "Zoom Trim Range", tint = if (zoomWaveform) accent else tokens.textSecondary, modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = onClearSample, modifier = Modifier.size(34.dp).testTag("drum_sample_clear_btn")) {
+                    IconButton(onClick = onClearSample, modifier = Modifier.size(34.dp).testTag("drum_sample_clear_btn").automationId("drum.sample.clear")) {
                         Icon(Icons.Default.Delete, contentDescription = "Clear Pad Sample", tint = tokens.textMuted, modifier = Modifier.size(16.dp))
                     }
                 }
                 IconButton(
                     onClick = onToggleMicRecord,
-                    modifier = Modifier.size(36.dp).testTag("drum_mic_record_button")
+                    modifier = Modifier.size(36.dp).testTag("drum_mic_record_button").automationId("drum.mic")
                 ) {
                     Icon(
                         imageVector = if (isMicRecording) Icons.Default.Stop else Icons.Default.Mic,
@@ -920,13 +955,13 @@ private fun PadSampleWaveformSection(
                 value = pad.startNorm,
                 onValueChange = { s -> onUpdate { it.copy(startNorm = s.coerceAtMost(it.endNorm - 0.02f)) } },
                 enabled = hasSample,
-                modifier = Modifier.weight(1f).height(24.dp)
+                modifier = Modifier.weight(1f).height(24.dp).automationId("drum.pad.trimStart")
             )
             Slider(
                 value = pad.endNorm,
                 onValueChange = { e -> onUpdate { it.copy(endNorm = e.coerceAtLeast(it.startNorm + 0.02f)) } },
                 enabled = hasSample,
-                modifier = Modifier.weight(1f).height(24.dp)
+                modifier = Modifier.weight(1f).height(24.dp).automationId("drum.pad.trimEnd")
             )
             Box(
                 modifier = Modifier
@@ -934,6 +969,7 @@ private fun PadSampleWaveformSection(
                     .background(tokens.padIdle)
                     .clickable(onClick = onBrowseSample)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .automationId("drum.sample.browse")
             ) {
                 Text(if (hasSample) "Replace" else "Browse", style = MaterialTheme.typography.labelSmall, color = accent)
             }

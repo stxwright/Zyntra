@@ -60,6 +60,43 @@ class AutomationProtocolTest {
     }
 
     @Test
+    fun `progress scroll and performance actions round trip`() {
+        val request = AutomationRequest(
+            method = AutomationMethod.EXECUTE,
+            execute = ExecuteOptions(
+                actions = listOf(
+                    AutomationAction.SetProgress("track.volume.t1", 0.72f),
+                    AutomationAction.ScrollToIndex("project.list", 12),
+                    AutomationAction.Press("drum.pad.0"),
+                    AutomationAction.Hold("instrument.pad.2_2", durationMs = 350),
+                    AutomationAction.Custom("knob_filter_cutoff", "Reset")
+                )
+            )
+        )
+        val encoded = AutomationJson.encodeToString(request)
+        assertTrue(encoded.contains("\"type\":\"setProgress\""))
+        assertTrue(encoded.contains("\"type\":\"hold\""))
+        val decoded = AutomationJson.decodeFromString<AutomationRequest>(encoded)
+        val actions = decoded.execute?.actions ?: error("execute options missing")
+        assertEquals(5, actions.size)
+        assertEquals(0.72f, (actions[0] as AutomationAction.SetProgress).value, 0.001f)
+        assertEquals(12, (actions[1] as AutomationAction.ScrollToIndex).index)
+        assertEquals(350, (actions[3] as AutomationAction.Hold).durationMs)
+        assertEquals("Reset", (actions[4] as AutomationAction.Custom).label)
+    }
+
+    @Test
+    fun `invalid hold duration is rejected`() {
+        val request = AutomationRequest(
+            method = AutomationMethod.EXECUTE,
+            execute = ExecuteOptions(
+                actions = listOf(AutomationAction.Hold("drum.pad.0", durationMs = 9_999))
+            )
+        )
+        assertEquals("limit_exceeded", validateAutomationRequest(request)?.code)
+    }
+
+    @Test
     fun `all domain operations serialize with the type discriminator`() {
         val operations = listOf(
             DomainOperation.CreateProject("x"),
@@ -205,6 +242,7 @@ class AutomationProtocolTest {
         assertTrue(com.example.core.automation.isDestructiveAutomationId("clip.menu.delete.t1.0"))
         assertTrue(com.example.core.automation.isDestructiveAutomationId("piano.note.deleteSelected"))
         assertTrue(com.example.core.automation.isDestructiveAutomationId("effect.2.remove"))
+        assertTrue(com.example.core.automation.isDestructiveAutomationId("drum.sample.clear"))
         assertFalse(com.example.core.automation.isDestructiveAutomationId("project.create"))
         assertFalse(com.example.core.automation.isDestructiveAutomationId("piano.note.create"))
     }

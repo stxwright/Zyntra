@@ -445,6 +445,68 @@ class AutomationRuntime(private val app: Application) {
                 Outcome(true, "Set text on ${action.id}", null, null)
             }
 
+            is AutomationAction.SetProgress -> {
+                val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
+                val entry = resolveSingle(read.index, action.id)
+                if (!isEnabled(entry.node)) throw disabled(action.id)
+                val setter = entry.node.config.getOrNull(SemanticsActions.SetProgress) ?: throw AutomationFault(
+                    "action_not_supported",
+                    "Element '${action.id}' does not expose a Compose SetProgress semantics action",
+                    "Use inspect to find an element with kind=slider or a knob that publishes progress."
+                )
+                val invoked = setter.action?.invoke(action.value) ?: false
+                if (!invoked) throw AutomationFault("action_failed", "SetProgress on '${action.id}' was rejected by the UI")
+                Outcome(true, "Set progress on ${action.id} to ${action.value}", null, null)
+            }
+
+            is AutomationAction.ScrollToIndex -> {
+                val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
+                val entry = resolveSingle(read.index, action.id)
+                val scroller = entry.node.config.getOrNull(SemanticsActions.ScrollToIndex) ?: throw AutomationFault(
+                    "action_not_supported",
+                    "Element '${action.id}' does not expose ScrollToIndex"
+                )
+                val invoked = scroller.action?.invoke(action.index) ?: false
+                if (!invoked) throw AutomationFault("action_failed", "ScrollToIndex on '${action.id}' was rejected")
+                Outcome(true, "Scrolled ${action.id} to index ${action.index}", null, null)
+            }
+
+            is AutomationAction.Press -> {
+                val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
+                val entry = resolveSingle(read.index, action.id)
+                if (!isEnabled(entry.node)) throw disabled(action.id)
+                invokeCustomAction(entry.node, "Press", action.id)
+                Outcome(true, "Pressed ${action.id}", null, null)
+            }
+
+            is AutomationAction.Release -> {
+                val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
+                val entry = resolveSingle(read.index, action.id)
+                invokeCustomAction(entry.node, "Release", action.id)
+                Outcome(true, "Released ${action.id}", null, null)
+            }
+
+            is AutomationAction.Hold -> {
+                val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
+                val entry = resolveSingle(read.index, action.id)
+                if (!isEnabled(entry.node)) throw disabled(action.id)
+                invokeCustomAction(entry.node, "Press", action.id)
+                try {
+                    delay(action.durationMs.coerceIn(0, AutomationLimits.MAX_HOLD_MS))
+                } finally {
+                    runCatching { invokeCustomAction(entry.node, "Release", action.id) }
+                }
+                Outcome(true, "Held ${action.id} for ${action.durationMs} ms", null, null)
+            }
+
+            is AutomationAction.Custom -> {
+                val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
+                val entry = resolveSingle(read.index, action.id)
+                if (!isEnabled(entry.node)) throw disabled(action.id)
+                invokeCustomAction(entry.node, action.label, action.id)
+                Outcome(true, "Invoked custom action '${action.label}' on ${action.id}", null, null)
+            }
+
             is AutomationAction.Scroll -> {
                 val read = readSnapshot(currentHost, includeElements = false, includeNotes = false, maxElements = 1)
                 val entry = if (action.id == null) {
@@ -1303,6 +1365,18 @@ class AutomationRuntime(private val app: Application) {
             b.bottom > root.top && b.top < root.bottom
     }
 
+    private fun invokeCustomAction(node: SemanticsNode, label: String, id: String) {
+        val actions = node.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        val custom = actions.firstOrNull { it.label.equals(label, ignoreCase = true) }
+            ?: throw AutomationFault(
+                "action_not_supported",
+                "Element '$id' has no '$label' custom accessibility action",
+                "Inspect the element's actions; pads expose Press/Release."
+            )
+        val invoked = custom.action.invoke()
+        if (!invoked) throw AutomationFault("action_failed", "$label on '$id' was rejected by the UI")
+    }
+
     private fun scrollBy(node: SemanticsNode, direction: ScrollDirection, amount: Float) {
         val action = node.config.getOrNull(SemanticsActions.ScrollBy) ?: throw AutomationFault(
             "not_scrollable", "Element is not scrollable"
@@ -1401,6 +1475,12 @@ class AutomationRuntime(private val app: Application) {
     private fun actionName(action: AutomationAction): String = when (action) {
         is AutomationAction.Tap -> if (action.longPress) "longPress" else "tap"
         is AutomationAction.SetText -> "setText"
+        is AutomationAction.SetProgress -> "setProgress"
+        is AutomationAction.ScrollToIndex -> "scrollToIndex"
+        is AutomationAction.Press -> "press"
+        is AutomationAction.Release -> "release"
+        is AutomationAction.Hold -> "hold"
+        is AutomationAction.Custom -> "custom:${action.label}"
         is AutomationAction.Scroll -> "scroll"
         is AutomationAction.ScrollTo -> "scrollTo"
         is AutomationAction.Back -> "back"

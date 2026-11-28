@@ -280,6 +280,9 @@ internal fun actionNames(node: SemanticsNode): List<String> {
     if (config.getOrNull(SemanticsActions.RequestFocus) != null) out.add("focus")
     if (config.getOrNull(SemanticsActions.Dismiss) != null) out.add("dismiss")
     if (config.getOrNull(SemanticsActions.OnImeAction) != null) out.add("imeAction")
+    config.getOrNull(SemanticsActions.CustomActions)?.forEach {
+        out.add(it.label.lowercase(Locale.US))
+    }
     return out
 }
 

@@ -51,6 +51,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -144,6 +152,23 @@ fun RotaryKnob(
             .minimumInteractiveComponentSize()
             .testTag(testTag)
             .automationId(automationId)
+            .semantics {
+                contentDescription = label
+                stateDescription = valueFormatter(currentVal)
+                progressBarRangeInfo = ProgressBarRangeInfo(currentVal, 0f..1f)
+                setProgress { requested ->
+                    currentVal = requested.coerceIn(0f, 1f)
+                    latestOnChange(currentVal)
+                    true
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction("Reset") {
+                        currentVal = defaultValue.coerceIn(0f, 1f)
+                        latestOnChange(currentVal)
+                        true
+                    }
+                )
+            }
             .pointerInput(defaultValue) {
                 detectTapGestures(
                     onDoubleTap = {
