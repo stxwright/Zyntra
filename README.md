@@ -133,6 +133,11 @@ Release signing uses the following environment variables:
 
 The configured key alias is `upload`. Keep your keystore and credentials private. **Never commit signing keys, passwords, API keys or local environment files.**
 
+## 🧭 Product parity
+
+The working Ableton Note comparison matrix is in [docs/PARITY.md](docs/PARITY.md). It separates
+true parity gaps from deliberate Android/offline-first differences and ZYNTRA extras.
+
 ## 🗂️ Project compatibility
 
 ZYNTRA stores projects locally and supports project serialization and export. The current codebase retains the historical `.notecraft.json` extension for compatibility with existing project data. This legacy extension and internal class names do not change the displayed app name: **ZYNTRA**.
