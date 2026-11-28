@@ -53,6 +53,18 @@ adb shell content call \
   --arg '{"version":1,"requestId":"r1","method":"inspect","inspect":{"maxElements":40}}'
 ```
 
+When driving a Windows emulator from WSL, point the CLI at the Windows ADB binary and serial:
+
+```bash
+export ADB=/mnt/c/Users/<you>/AppData/Local/Android/Sdk/platform-tools/adb.exe
+export ZYNTRA_SERIAL=emulator-5556
+export ZYNTRA_INLINE=1
+python3 tools/automation/zyntra_automation.py status
+```
+
+`ZYNTRA_INLINE=1` reads the provider's inline JSON response instead of relying on
+host/guest filesystem path translation. `--timeout-ms` can extend long requests such as export.
+
 The Bundle contains `ok`, `summary`, `revision`, `screen`, and `path`. `path` points to the full
 JSON response in the app's external files directory. Large responses/screenshots are intentionally
 not forced through the Binder transaction limit.

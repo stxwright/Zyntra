@@ -32,10 +32,16 @@ PACKAGE = os.environ.get("ZYNTRA_PACKAGE", "com.aistudio.notecraft.k7m4x2")
 AUTHORITY = f"{PACKAGE}.automation"
 ADB = os.environ.get("ADB", os.path.join(os.environ.get("ANDROID_HOME", ""), "platform-tools", "adb")
                      if os.environ.get("ANDROID_HOME") else "adb")
+SERIAL = os.environ.get("ZYNTRA_SERIAL")
+INLINE = os.environ.get("ZYNTRA_INLINE") == "1"
 
 
 def adb(*args: str, binary: bool = False) -> bytes | str:
-    result = subprocess.run([ADB, *args], capture_output=True)
+    command = [ADB]
+    if SERIAL:
+        command.extend(["-s", SERIAL])
+    command.extend(args)
+    result = subprocess.run(command, capture_output=True)
     if result.returncode != 0:
         raise RuntimeError(f"adb {' '.join(args)} failed: {result.stderr.decode(errors='replace')}")
     return result.stdout if binary else result.stdout.decode(errors="replace")
@@ -60,6 +66,17 @@ def rpc(request: dict[str, Any]) -> dict[str, Any]:
         f"--arg {shlex.quote(payload)}"
     )
     raw = adb("shell", command)
+    # Prefer the inline response. It avoids host/guest path translation when the CLI is
+    # driving a Windows emulator through adb.exe from WSL.
+    inline_at = raw.find("json=")
+    if inline_at >= 0:
+        try:
+            value, _ = json.JSONDecoder().raw_decode(raw[inline_at + 5:].lstrip())
+            return value
+        except json.JSONDecodeError:
+            pass
+    if INLINE:
+        raise RuntimeError(f"No inline JSON response:\n{raw}")
     path_match = re.search(r"path=([^,}\]]+)", raw)
     if path_match:
         remote = path_match.group(1).strip()
@@ -69,9 +86,6 @@ def rpc(request: dict[str, Any]) -> dict[str, Any]:
             return json.loads(local.read_text())
         finally:
             local.unlink(missing_ok=True)
-    json_match = re.search(r"json=(\{.*\})\s*[}\]]?$", raw, re.S)
-    if json_match:
-        return json.loads(json_match.group(1))
     if "error=" in raw:
         raise RuntimeError(raw.strip())
     raise RuntimeError(f"Could not parse content call output:\n{raw}")
@@ -276,6 +290,7 @@ def main() -> int:
     p_exec.add_argument("--actions", help="Inline JSON array")
     p_exec.add_argument("--actions-file", help="Path to a JSON array")
     p_exec.add_argument("--idempotency-key")
+    p_exec.add_argument("--timeout-ms", type=int, default=20000)
     p_exec.add_argument("--include-state", action="store_true")
 
     p_shot = sub.add_parser("screenshot", help="Explicit visual fallback")
@@ -306,7 +321,8 @@ def main() -> int:
             p_exec.error("actions must be a JSON array")
             return 2
         print_json(execute(actions, include_state=args.include_state,
-                           idempotency_key=args.idempotency_key))
+                           idempotency_key=args.idempotency_key,
+                           timeout_ms=args.timeout_ms))
     elif args.command == "screenshot":
         print_json(screenshot(args.format, args.max_width))
     elif args.command == "coverage":
