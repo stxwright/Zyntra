@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.design.RotaryKnob
 import com.example.core.project.EffectChainTransforms
 import com.example.core.project.EffectModel
@@ -105,6 +107,8 @@ fun EffectsChainEditor(
                         .clickable { selectedSlot = idx }
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                         .testTag("fx_chain_slot_$idx")
+                        .automationId("effect.slot.$idx")
+                        .automationSelected(isSel)
                 ) {
                     val name = if (fx.type == EffectType.NONE) "Empty" else fx.type.displayName
                     Text(
@@ -129,6 +133,7 @@ fun EffectsChainEditor(
                             .clickable { showAddMenu = true }
                             .padding(horizontal = 9.dp, vertical = 5.dp)
                             .testTag("fx_chain_add_button")
+                            .automationId("effect.add")
                     ) {
                         Text(
                             text = "+ Add FX (${effects.size}/${EffectChainTransforms.MAX_EFFECT_SLOTS})",
@@ -144,7 +149,8 @@ fun EffectsChainEditor(
                                     showAddMenu = false
                                     onAddEffect(t)
                                     selectedSlot = effects.size.coerceAtMost(EffectChainTransforms.MAX_EFFECT_SLOTS - 1)
-                                }
+                                },
+                                modifier = Modifier.automationId("effect.add.${t.name.lowercase()}")
                             )
                         }
                     }
@@ -171,6 +177,7 @@ fun EffectsChainEditor(
                 EffectEditorPanel(
                     effect = currentFx,
                     accentColor = accentColor,
+                    automationPrefix = "effect.$safeSlot",
                     onUpdateEffect = { onUpdateEffect(safeSlot, it) },
                     onRemoveEffect = {
                         onRemoveEffect(safeSlot)
@@ -210,6 +217,7 @@ fun EffectEditorPanel(
     onMoveRight: (() -> Unit)? = null,
     showTypeTitle: Boolean = false,
     fillHeight: Boolean = false,
+    automationPrefix: String = "effect",
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalStudioTokens.current
@@ -227,6 +235,7 @@ fun EffectEditorPanel(
         modifier = modifier
             .fillMaxWidth()
             .testTag("effect_editor_panel")
+            .automationId("$automationPrefix.panel")
     ) {
         val distributeEvenly = fillHeight && maxHeight >= 200.dp
         val knobSize = if (distributeEvenly && maxHeight >= 235.dp) 56.dp else if (distributeEvenly) 52.dp else 46.dp
@@ -270,7 +279,8 @@ fun EffectEditorPanel(
                             .border(0.5.dp, accentColor.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
                             .clickable { showPicker = true }
                             .padding(horizontal = if (showTypeTitle) 10.dp else 7.dp)
-                            .testTag("effect_type_selector"),
+                            .testTag("effect_type_selector")
+                            .automationId("$automationPrefix.type"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
@@ -309,7 +319,8 @@ fun EffectEditorPanel(
                                             presetName = "Default"
                                         )
                                     )
-                                }
+                                },
+                                modifier = Modifier.automationId("$automationPrefix.type.${t.name.lowercase()}")
                             )
                         }
                     }
@@ -352,7 +363,8 @@ fun EffectEditorPanel(
                             .background(tokens.padIdle)
                             .border(0.5.dp, tokens.border, RoundedCornerShape(4.dp))
                             .clickable(onClick = onMoveLeft)
-                            .testTag("fx_move_left"),
+                            .testTag("fx_move_left")
+                            .automationId("$automationPrefix.moveLeft"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -371,7 +383,8 @@ fun EffectEditorPanel(
                             .background(tokens.padIdle)
                             .border(0.5.dp, tokens.border, RoundedCornerShape(4.dp))
                             .clickable(onClick = onMoveRight)
-                            .testTag("fx_move_right"),
+                            .testTag("fx_move_right")
+                            .automationId("$automationPrefix.moveRight"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -404,7 +417,8 @@ fun EffectEditorPanel(
                             .background(tokens.padIdle)
                             .border(0.5.dp, tokens.border, RoundedCornerShape(4.dp))
                             .clickable(onClick = onRemoveEffect)
-                            .testTag("fx_remove_button"),
+                            .testTag("fx_remove_button")
+                            .automationId("$automationPrefix.remove"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -429,7 +443,9 @@ fun EffectEditorPanel(
                             )
                             .clickable { onUpdateEffect(effect.copy(bypassed = active)) }
                             .padding(horizontal = 9.dp)
-                            .testTag("effect_bypass_switch"),
+                            .testTag("effect_bypass_switch")
+                            .automationId("$automationPrefix.bypass")
+                            .automationSelected(active),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -500,7 +516,8 @@ fun EffectEditorPanel(
                             accentColor = accentColor,
                             modifier = Modifier.weight(1f),
                             size = knobSize,
-                            defaultValue = effect.type.defaultParams.getOrElse(i) { 0.5f }
+                            defaultValue = effect.type.defaultParams.getOrElse(i) { 0.5f },
+                            automationId = "$automationPrefix.param.$i"
                         )
                     }
                 }
@@ -525,7 +542,8 @@ fun EffectEditorPanel(
                             accentColor = accentColor,
                             modifier = Modifier.weight(1f),
                             size = knobSize,
-                            defaultValue = effect.type.defaultParams.getOrElse(i) { 0.5f }
+                            defaultValue = effect.type.defaultParams.getOrElse(i) { 0.5f },
+                            automationId = "$automationPrefix.param.$i"
                         )
                     }
                     RotaryKnob(
@@ -535,7 +553,8 @@ fun EffectEditorPanel(
                         accentColor = accentColor,
                         modifier = Modifier.weight(1f),
                         size = knobSize,
-                        defaultValue = 0.4f
+                        defaultValue = 0.4f,
+                        automationId = "$automationPrefix.wetDry"
                     )
                 }
             }

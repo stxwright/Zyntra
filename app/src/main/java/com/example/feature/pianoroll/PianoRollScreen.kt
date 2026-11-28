@@ -89,10 +89,16 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.audio.TransportTelemetryState
+import com.example.core.automation.AutomationRuntime
+import com.example.core.automation.PianoRollAutomationSession
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.common.GridResolution
 import com.example.core.common.MusicalTheory
 import com.example.core.common.ScaleType
@@ -139,7 +145,8 @@ fun PianoRollScreen(
     timeSigNum: Int = 4,
     rootNote: Int = 0,
     scaleType: ScaleType = ScaleType.NATURAL_MINOR,
-    onCheckpointUndo: () -> Unit = {}
+    onCheckpointUndo: () -> Unit = {},
+    automation: AutomationRuntime? = null
 ) {
     val tokens = LocalStudioTokens.current
     val density = LocalDensity.current
@@ -147,13 +154,16 @@ fun PianoRollScreen(
     val accent = trackAccentColor(track.colorIndex)
     val isDrum = track.type == TrackType.DRUM_RACK
     val tsNum = timeSigNum.coerceIn(1, 12)
-    val clip = track.clips[sceneIndex] ?: ClipModel(
-        name = "${track.name} ${sceneIndex + 1}",
-        colorIndex = track.colorIndex,
-        lengthBars = 1,
-        loopStartBeats = 0f,
-        loopEndBeats = tsNum.toFloat()
-    )
+    val draftClip = remember(track.id, sceneIndex, track.colorIndex, tsNum) {
+        ClipModel(
+            name = "${track.name} ${sceneIndex + 1}",
+            colorIndex = track.colorIndex,
+            lengthBars = 1,
+            loopStartBeats = 0f,
+            loopEndBeats = tsNum.toFloat()
+        )
+    }
+    val clip = track.clips[sceneIndex] ?: draftClip
 
     val minMidi = if (isDrum) 36 else 24
     val maxMidi = if (isDrum) 51 else 96
@@ -195,6 +205,50 @@ fun PianoRollScreen(
             auditionJobs.values.forEach { it.cancel() }
             auditionJobs.clear()
             onReleaseAllAuditions()
+        }
+    }
+
+    val latestAutomationNotes by rememberUpdatedState(clip.notes)
+    val automationClipId = track.clips[sceneIndex]?.id ?: "draft:$trackIndex:$sceneIndex"
+    DisposableEffect(automation, automationClipId, trackIndex, sceneIndex) {
+        val session = if (automation == null) null else PianoRollAutomationSession(
+            trackIndex = trackIndex,
+            sceneIndex = sceneIndex,
+            clipId = automationClipId,
+            notesProvider = { latestAutomationNotes },
+            selectedProvider = { selectedNoteIds },
+            select = { ids ->
+                val available = latestAutomationNotes.filter { it.id in ids }
+                selectedNoteIds = available.map { it.id }.toSet()
+                available.lastOrNull()?.let {
+                    lastNoteDurationBeats = it.durationBeats.coerceAtLeast(0.125f)
+                }
+            },
+            create = { note ->
+                selectedNoteIds = setOf(note.id)
+                lastNoteDurationBeats = note.durationBeats.coerceAtLeast(0.125f)
+                onUpdateClip(true) { c ->
+                    c.copy(notes = (c.notes + note).sortedWith(compareBy({ it.startBeat }, { it.note })))
+                }
+            },
+            update = { ids, transform ->
+                onUpdateClip(true) { c ->
+                    c.copy(
+                        notes = c.notes.map { if (it.id in ids) transform(it) else it }
+                            .sortedWith(compareBy({ it.startBeat }, { it.note }))
+                    )
+                }
+            },
+            delete = { ids ->
+                onUpdateClip(true) { c ->
+                    c.copy(notes = c.notes.filterNot { it.id in ids })
+                }
+                selectedNoteIds = selectedNoteIds - ids
+            }
+        )
+        if (session != null) automation?.registerPianoRoll(session)
+        onDispose {
+            if (session != null) automation?.unregisterPianoRoll(session)
         }
     }
 
@@ -249,17 +303,22 @@ fun PianoRollScreen(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.piano_roll")
     ) {
         StudioTopBar(
             title = "${track.presetName} · ${clip.name}",
             titleColor = accent,
             onBack = onBack,
             backTestTag = "pianoroll_back_button",
+            backAutomationId = "piano.back",
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = { autoFollowPlayhead = !autoFollowPlayhead },
-                        modifier = Modifier.size(48.dp).testTag("pianoroll_follow_button")
+                        modifier = Modifier.size(48.dp)
+                            .testTag("pianoroll_follow_button")
+                            .automationId("piano.follow")
+                            .automationSelected(autoFollowPlayhead)
                     ) {
                         Icon(
                             Icons.Default.CenterFocusStrong,
@@ -271,7 +330,7 @@ fun PianoRollScreen(
                         onClick = {
                             beatWidthDp = if (beatWidthDp > 120f) 68f else if (beatWidthDp < 84f) 104f else 148f
                         },
-                        modifier = Modifier.size(48.dp).testTag("pianoroll_zoom_button")
+                        modifier = Modifier.size(48.dp).testTag("pianoroll_zoom_button").automationId("piano.zoom")
                     ) {
                         Icon(Icons.Default.OpenInFull, contentDescription = "Cycle Zoom", tint = tokens.textSecondary)
                     }
@@ -303,6 +362,8 @@ fun PianoRollScreen(
                         }
                         .padding(horizontal = 7.dp, vertical = 4.dp)
                         .testTag("grid_res_${res.name}")
+                        .automationId("piano.grid.${res.name.lowercase()}")
+                        .automationSelected(sel)
                 ) {
                     Text(res.label, style = MaterialTheme.typography.labelSmall, color = if (sel) Color.Black else tokens.textSecondary)
                 }
@@ -326,6 +387,7 @@ fun PianoRollScreen(
                     }
                     .padding(horizontal = 7.dp, vertical = 4.dp)
                     .testTag("clip_length_button")
+                    .automationId("piano.clipLength")
             ) {
                 Text("${clip.lengthBars} Bars", style = MaterialTheme.typography.labelSmall, color = tokens.textPrimary)
             }
@@ -335,6 +397,8 @@ fun PianoRollScreen(
                     .background(if (clip.loopEnabled) accent.copy(alpha = 0.25f) else tokens.padIdle)
                     .clickable { onUpdateClip(true) { c -> c.copy(loopEnabled = !c.loopEnabled) } }
                     .padding(horizontal = 7.dp, vertical = 4.dp)
+                    .automationId("piano.loopToggle")
+                    .automationSelected(clip.loopEnabled)
             ) {
                 Text(if (clip.loopEnabled) "Loop" else "1-Shot", style = MaterialTheme.typography.labelSmall, color = accent)
             }
@@ -878,6 +942,8 @@ fun PianoRollScreen(
                                 }
                             }
                             .testTag("pianoroll_grid_canvas")
+                            .automationId("piano.grid.canvas")
+                            .semantics { contentDescription = "Piano roll note grid" }
                     ) {
                         // Row backgrounds with subtle scale guide
                         for (r in 0 until totalRows) {
@@ -1102,7 +1168,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.GridOn,
                 tooltip = "Quantize notes (${if (quantizeStrength >= 0.99f) "100%" else "50%"})",
                 color = accent,
-                testTag = "pianoroll_quantize_button"
+                testTag = "pianoroll_quantize_button",
+                automationId = "piano.quantize"
             ) {
                 onUpdateClip(true) { c ->
                     StudioProjectTransforms.quantizeClipNotes(c, selectedNoteIds, gridRes.beats, quantizeStrength, tsNum)
@@ -1113,7 +1180,8 @@ fun PianoRollScreen(
                 icon = null,
                 tooltip = "Toggle quantize strength (50% / 100%)",
                 color = tokens.textSecondary,
-                testTag = "pianoroll_quantize_strength_button"
+                testTag = "pianoroll_quantize_strength_button",
+                automationId = "piano.quantizeStrength"
             ) {
                 quantizeStrength = if (quantizeStrength >= 0.99f) 0.5f else 1.0f
             }
@@ -1122,7 +1190,8 @@ fun PianoRollScreen(
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 tooltip = "Nudge notes left",
                 color = tokens.textSecondary,
-                testTag = "pianoroll_nudge_left_button"
+                testTag = "pianoroll_nudge_left_button",
+                automationId = "piano.nudgeLeft"
             ) {
                 onUpdateClip(true) { c -> StudioProjectTransforms.nudgeClipNotes(c, selectedNoteIds, -gridRes.beats.toFloat(), tsNum) }
             }
@@ -1131,7 +1200,8 @@ fun PianoRollScreen(
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 tooltip = "Nudge notes right",
                 color = tokens.textSecondary,
-                testTag = "pianoroll_nudge_right_button"
+                testTag = "pianoroll_nudge_right_button",
+                automationId = "piano.nudgeRight"
             ) {
                 onUpdateClip(true) { c -> StudioProjectTransforms.nudgeClipNotes(c, selectedNoteIds, gridRes.beats.toFloat(), tsNum) }
             }
@@ -1140,7 +1210,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.ControlPointDuplicate,
                 tooltip = "Duplicate selected notes",
                 color = tokens.textPrimary,
-                testTag = "pianoroll_dup_notes_button"
+                testTag = "pianoroll_dup_notes_button",
+                automationId = "piano.duplicateNotes"
             ) {
                 onUpdateClip(true) { c ->
                     val (updated, newSel) = StudioProjectTransforms.duplicateClipNotes(c, selectedNoteIds, tsNum)
@@ -1153,7 +1224,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.Repeat,
                 tooltip = "Duplicate loop length",
                 color = accent,
-                testTag = "pianoroll_dup_loop_button"
+                testTag = "pianoroll_dup_loop_button",
+                automationId = "piano.duplicateLoop"
             ) {
                 onUpdateClip(true) { c -> StudioProjectTransforms.duplicateClipLoop(c, tsNum) }
             }
@@ -1162,7 +1234,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.Crop,
                 tooltip = "Crop clip to loop",
                 color = tokens.textSecondary,
-                testTag = "pianoroll_crop_loop_button"
+                testTag = "pianoroll_crop_loop_button",
+                automationId = "piano.cropLoop"
             ) {
                 onUpdateClip(true) { c -> StudioProjectTransforms.cropClipToLoop(c, tsNum) }
             }
@@ -1171,7 +1244,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.DeleteSweep,
                 tooltip = "Clear notes inside loop",
                 color = Color(0xFFEF4444),
-                testTag = "pianoroll_clear_loop_button"
+                testTag = "pianoroll_clear_loop_button",
+                automationId = "piano.clearLoop"
             ) {
                 onUpdateClip(true) { c -> StudioProjectTransforms.clearClipLoop(c, tsNum) }
                 selectedNoteIds = emptySet()
@@ -1181,7 +1255,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.CenterFocusWeak,
                 tooltip = "Zoom to loop region",
                 color = tokens.textSecondary,
-                testTag = "pianoroll_zoom_loop_button"
+                testTag = "pianoroll_zoom_loop_button",
+                automationId = "piano.zoomLoop"
             ) {
                 val loopSpan = (loopEnd - loopStart).coerceAtLeast(1f)
                 val targetBeatPx = (viewportWidthPx / loopSpan).coerceIn(
@@ -1196,7 +1271,8 @@ fun PianoRollScreen(
                 icon = Icons.Default.ZoomOutMap,
                 tooltip = "Zoom to entire clip",
                 color = tokens.textSecondary,
-                testTag = "pianoroll_zoom_clip_button"
+                testTag = "pianoroll_zoom_clip_button",
+                automationId = "piano.zoomClip"
             ) {
                 val targetBeatPx = (viewportWidthPx / totalBeats).coerceIn(
                     with(density) { 24.dp.toPx() },
@@ -1212,7 +1288,8 @@ fun PianoRollScreen(
                 color = if (showVelocity) accent else tokens.textSecondary,
                 active = showVelocity,
                 activeColor = accent,
-                testTag = "pianoroll_velocity_button"
+                testTag = "pianoroll_velocity_button",
+                automationId = "piano.velocity.toggle"
             ) {
                 showVelocity = !showVelocity
             }
@@ -1223,7 +1300,8 @@ fun PianoRollScreen(
                 color = if (showAutomation) accent else tokens.textSecondary,
                 active = showAutomation,
                 activeColor = accent,
-                testTag = "pianoroll_auto_button"
+                testTag = "pianoroll_auto_button",
+                automationId = "piano.automation.toggle"
             ) {
                 showAutomation = !showAutomation
             }
@@ -1234,7 +1312,8 @@ fun PianoRollScreen(
                 color = if (allNotesSelected) Color(0xFF22D3EE) else tokens.textSecondary,
                 active = allNotesSelected,
                 activeColor = Color(0xFF22D3EE),
-                testTag = "pianoroll_select_all_button"
+                testTag = "pianoroll_select_all_button",
+                automationId = "piano.selectAll"
             ) {
                 selectedNoteIds = if (allNotesSelected) emptySet() else clip.notes.map { it.id }.toSet()
             }
@@ -1259,6 +1338,7 @@ fun PianoRollScreen(
                 enabled = canUndo,
                 tint = if (canUndo) tokens.textPrimary else tokens.textMuted,
                 tag = "pianoroll_undo_button",
+                automationId = "piano.undo",
                 onClick = onUndo,
                 modifier = Modifier.weight(1f)
             )
@@ -1268,6 +1348,7 @@ fun PianoRollScreen(
                 enabled = canRedo,
                 tint = if (canRedo) tokens.textPrimary else tokens.textMuted,
                 tag = "pianoroll_redo_button",
+                automationId = "piano.redo",
                 onClick = onRedo,
                 modifier = Modifier.weight(1f)
             )
@@ -1290,6 +1371,7 @@ fun PianoRollScreen(
                     selected = activeTool == PianoRollTool.DRAW,
                     activeColor = accent,
                     tag = "pianoroll_tool_draw",
+                    automationId = "piano.tool.draw",
                     onClick = { activeTool = PianoRollTool.DRAW },
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
@@ -1299,6 +1381,7 @@ fun PianoRollScreen(
                     selected = activeTool == PianoRollTool.SELECT,
                     activeColor = Color(0xFF22D3EE),
                     tag = "pianoroll_select_mode",
+                    automationId = "piano.tool.select",
                     onClick = { activeTool = PianoRollTool.SELECT },
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
@@ -1308,6 +1391,7 @@ fun PianoRollScreen(
                     selected = activeTool == PianoRollTool.ERASE,
                     activeColor = Color(0xFFEF4444),
                     tag = "pianoroll_tool_erase",
+                    automationId = "piano.tool.erase",
                     onClick = { activeTool = PianoRollTool.ERASE },
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
@@ -1319,6 +1403,7 @@ fun PianoRollScreen(
                 enabled = clip.notes.isNotEmpty(),
                 tint = if (clip.notes.isNotEmpty()) tokens.textSecondary else tokens.textMuted,
                 tag = "pianoroll_copy_button",
+                automationId = "piano.copy",
                 onClick = {
                     val toCopy = if (selectedNoteIds.isNotEmpty()) clip.notes.filter { it.id in selectedNoteIds } else clip.notes
                     clipboardNotes = toCopy
@@ -1331,6 +1416,7 @@ fun PianoRollScreen(
                 enabled = clipboardNotes.isNotEmpty(),
                 tint = if (clipboardNotes.isNotEmpty()) accent else tokens.textMuted,
                 tag = "pianoroll_paste_button",
+                automationId = "piano.paste",
                 onClick = {
                     if (clipboardNotes.isNotEmpty()) {
                         val targetBeat = playheadBeat ?: clip.notes.filter { it.id in selectedNoteIds }.maxOfOrNull { it.startBeat + it.durationBeats } ?: loopStart
@@ -1349,6 +1435,7 @@ fun PianoRollScreen(
                 enabled = selectedNoteIds.isNotEmpty(),
                 tint = if (selectedNoteIds.isNotEmpty()) Color(0xFFEF4444) else tokens.textMuted,
                 tag = "pianoroll_delete_button",
+                automationId = "piano.note.deleteSelected",
                 onClick = {
                     if (selectedNoteIds.isNotEmpty()) {
                         onUpdateClip(true) { c -> c.copy(notes = c.notes.filterNot { it.id in selectedNoteIds }) }
@@ -1412,14 +1499,16 @@ private fun BottomToolbarIconButton(
     tint: Color,
     tag: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    automationId: String = tag
 ) {
     Box(
         modifier = modifier
             .height(42.dp)
             .clip(RoundedCornerShape(6.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .testTag(tag),
+            .testTag(tag)
+            .automationId(automationId),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -1440,7 +1529,8 @@ private fun ToolModePill(
     activeColor: Color,
     tag: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    automationId: String = tag
 ) {
     val tokens = LocalStudioTokens.current
     Box(modifier = modifier) {
@@ -1461,7 +1551,9 @@ private fun ToolModePill(
                         shape = RoundedCornerShape(4.dp)
                     )
                     .clickable(onClick = onClick)
-                    .testTag(tag),
+                    .testTag(tag)
+                    .automationId(automationId)
+                    .automationSelected(selected),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1485,6 +1577,7 @@ private fun SmallToolBtn(
     active: Boolean = false,
     activeColor: Color = color,
     testTag: String? = null,
+    automationId: String? = testTag,
     onClick: () -> Unit
 ) {
     val tokens = LocalStudioTokens.current
@@ -1505,7 +1598,9 @@ private fun SmallToolBtn(
                 )
                 .clickable(onClick = onClick)
                 .padding(horizontal = if (label != null) 8.dp else 7.dp)
-                .let { if (testTag != null) it.testTag(testTag) else it },
+                .let { if (testTag != null) it.testTag(testTag) else it }
+                .let { if (automationId != null) it.automationId(automationId) else it }
+                .automationSelected(active),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

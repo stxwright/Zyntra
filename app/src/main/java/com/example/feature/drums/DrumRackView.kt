@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.core.audio.TransportTelemetryState
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.common.CaptureMode
 import com.example.core.common.GridResolution
 import com.example.core.common.NoteRepeatRate
@@ -195,12 +197,14 @@ fun DrumRackView(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.instrument")
     ) {
         StudioTopBar(
             title = selectedPad?.name ?: track.presetName,
             titleColor = padAccent,
             onBack = onBack,
             backTestTag = "drum_back_button",
+            backAutomationId = "instrument.back",
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -210,6 +214,8 @@ fun DrumRackView(
                             .clickable { sixteenPitchMode = !sixteenPitchMode }
                             .padding(horizontal = 8.dp, vertical = 5.dp)
                             .testTag("drum_16_pitch_toggle")
+                            .automationId("drum.pitchMode.toggle")
+                            .automationSelected(sixteenPitchMode)
                     ) {
                         Text(
                             text = "16P",
@@ -219,7 +225,9 @@ fun DrumRackView(
                     }
                     IconButton(
                         onClick = { onOpenSampleBrowserForPad(selectedPadIndex) },
-                        modifier = Modifier.size(48.dp).testTag("drum_sample_browser_btn")
+                        modifier = Modifier.size(48.dp)
+                            .testTag("drum_sample_browser_btn")
+                            .automationId("drum.sampleBrowser")
                     ) {
                         Icon(Icons.Default.FolderOpen, contentDescription = "Sample Browser", tint = tokens.textSecondary)
                     }
@@ -257,7 +265,9 @@ fun DrumRackView(
                                     .background(if (sel) tokens.bg else tokens.surface)
                                     .border(0.5.dp, tokens.border)
                                     .clickable { activeTab = idx }
-                                    .testTag("drum_tab_$idx"),
+                                    .testTag("drum_tab_$idx")
+                                    .automationId("drum.tab.$idx")
+                                    .automationSelected(sel),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -377,6 +387,7 @@ fun DrumRackView(
                             .border(0.5.dp, tokens.border)
                             .clickable(onClick = onOpenPianoRoll)
                             .testTag("drum_clip_preview_strip")
+                            .automationId("instrument.openPianoRoll")
                     ) {
                         if (activeClip != null) {
                             val loopStart = activeClip.effectiveLoopStart(tsNum)
@@ -426,7 +437,9 @@ fun DrumRackView(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onNoteRepeatChange(rate)
                                     }
-                                    .testTag("note_repeat_${rate.name}"),
+                                    .testTag("note_repeat_${rate.name}")
+                                    .automationId("instrument.noteRepeat.${rate.name.lowercase()}")
+                                    .automationSelected(sel),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -484,7 +497,7 @@ fun DrumRackView(
             IconButton(
                 onClick = onClearCapture,
                 enabled = capturedNoteCount > 0,
-                modifier = Modifier.size(48.dp).testTag("drum_clear_capture_button")
+                modifier = Modifier.size(48.dp).testTag("drum_clear_capture_button").automationId("instrument.clearCapture")
             ) {
                 Icon(
                     Icons.Default.Close,
@@ -500,7 +513,8 @@ fun DrumRackView(
                     .background(if (capturedNoteCount > 0) padAccent.copy(alpha = 0.16f) else tokens.bg)
                     .border(0.5.dp, if (capturedNoteCount > 0) padAccent else tokens.border, RoundedCornerShape(4.dp))
                     .clickable(onClick = onCapture)
-                    .testTag("drum_capture_button"),
+                    .testTag("drum_capture_button")
+                    .automationId("performance.capture"),
                 contentAlignment = Alignment.Center
             ) {
                 val capLabel = if (capturedNoteCount > 0) "Capture ($capturedNoteCount)" else "Capture"
@@ -515,7 +529,8 @@ fun DrumRackView(
                         .border(0.5.dp, tokens.border, RoundedCornerShape(4.dp))
                         .clickable(onClick = onCaptureOverdub)
                         .padding(horizontal = 10.dp)
-                        .testTag("drum_overdub_button"),
+                        .testTag("drum_overdub_button")
+                        .automationId("performance.captureOverdub"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("+Dub", style = MaterialTheme.typography.labelSmall, color = tokens.textPrimary)
@@ -534,10 +549,16 @@ fun DrumRackView(
     renamePadTarget?.let { pIdx ->
         val p = pads.getOrNull(pIdx)
         if (p != null) {
-            RenameDialog("Rename Pad", p.name, { renamePadTarget = null }) { newName ->
-                renamePadTarget = null
-                onUpdatePad(pIdx) { it.copy(name = newName) }
-            }
+            RenameDialog(
+                "Rename Pad",
+                p.name,
+                { renamePadTarget = null },
+                onConfirm = { newName ->
+                    renamePadTarget = null
+                    onUpdatePad(pIdx) { it.copy(name = newName) }
+                },
+                automationPrefix = "drum.renamePad"
+            )
         }
     }
 }
@@ -613,6 +634,7 @@ private fun DrumPadGrid4x4(
                 }
             }
             .testTag("drum_pad_grid")
+            .automationId("drum.padGrid")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             for (row in 0 until 4) {
@@ -644,6 +666,8 @@ private fun DrumPadGrid4x4(
                                 )
                                 .padding(6.dp)
                                 .testTag("drum_pad_$padIdx")
+                                .automationId("drum.pad.$padIdx")
+                                .automationSelected(isSel)
                         ) {
                             Text(
                                 text = if (sixteenPitchMode) "${(padIdx - 5).let { if (it >= 0) "+$it" else "$it" }} st"
@@ -708,6 +732,8 @@ private fun PadParametersSection(
                             .clickable { onApplyKitPreset(presetTitle, presetPads) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("kit_preset_${presetTitle.lowercase().replace(" ", "_")}")
+                            .automationId("drum.kitPreset.${presetTitle.lowercase().replace(" ", "_")}")
+                            .automationSelected(sel)
                     ) {
                         Text(presetTitle, style = MaterialTheme.typography.labelSmall, color = if (sel) accent else tokens.textSecondary)
                     }

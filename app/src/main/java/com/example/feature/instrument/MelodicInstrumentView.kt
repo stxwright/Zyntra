@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.core.audio.TransportTelemetryState
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.common.MelodicPadCell
 import com.example.core.common.MelodicPadLayout
 import com.example.core.common.MusicalTheory
@@ -180,17 +182,22 @@ fun MelodicInstrumentView(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.instrument")
     ) {
         StudioTopBar(
             title = track.presetName,
             titleColor = accent,
             onBack = onBack,
             backTestTag = "instrument_back_button",
+            backAutomationId = "instrument.back",
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onToggleAutomationRecord,
-                        modifier = Modifier.size(48.dp).testTag("automation_rec_button")
+                        modifier = Modifier.size(48.dp)
+                            .testTag("automation_rec_button")
+                            .automationId("instrument.automationRecord")
+                            .automationSelected(automationRecording)
                     ) {
                         Icon(
                             Icons.Default.FiberManualRecord,
@@ -201,7 +208,9 @@ fun MelodicInstrumentView(
                     if (track.type == TrackType.MELODIC_SAMPLER) {
                         IconButton(
                             onClick = onOpenSampleBrowser,
-                            modifier = Modifier.size(48.dp).testTag("sampler_browser_button")
+                            modifier = Modifier.size(48.dp)
+                                .testTag("sampler_browser_button")
+                                .automationId("instrument.sampleBrowser")
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = "Load Sample", tint = tokens.textSecondary)
                         }
@@ -241,6 +250,8 @@ fun MelodicInstrumentView(
                                     .background(if (devSelected) tokens.bg else tokens.surface)
                                     .clickable { activeTab = 0 }
                                     .testTag("instrument_tab_0")
+                                    .automationId("instrument.tab.device")
+                                    .automationSelected(devSelected)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.GraphicEq,
@@ -278,6 +289,8 @@ fun MelodicInstrumentView(
                                         .background(if (sel) tokens.bg else tokens.surface)
                                         .clickable { activeTab = tabIdx }
                                         .testTag("instrument_tab_$tabIdx")
+                                        .automationId("instrument.tab.fx${slotIdx + 1}")
+                                        .automationSelected(sel)
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -339,7 +352,8 @@ fun MelodicInstrumentView(
                                         .fillMaxHeight()
                                         .background(tokens.surface)
                                         .clickable { showAddFxMenu = true }
-                                        .testTag("fx_chain_add_button"),
+                                        .testTag("fx_chain_add_button")
+                                        .automationId("effect.add"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -367,7 +381,8 @@ fun MelodicInstrumentView(
                                                 showAddFxMenu = false
                                                 onAddEffect(t)
                                                 activeTab = (track.effects.size + 1).coerceAtMost(EffectChainTransforms.MAX_EFFECT_SLOTS)
-                                            }
+                                            },
+                                            modifier = Modifier.automationId("effect.add.${t.name.lowercase()}")
                                         )
                                     }
                                 }
@@ -474,6 +489,7 @@ fun MelodicInstrumentView(
                                 .fillMaxHeight()
                                 .clickable(onClick = onOpenPianoRoll)
                                 .testTag("instrument_clip_preview_strip")
+                                .automationId("instrument.openPianoRoll")
                         ) {
                             if (activeClip != null) {
                                 val loopStart = activeClip.effectiveLoopStart(tsNum)
@@ -510,6 +526,8 @@ fun MelodicInstrumentView(
                                     .clickable { showNoteRepeatRail = !showNoteRepeatRail }
                                     .padding(horizontal = 6.dp, vertical = 4.dp)
                                     .testTag("melodic_repeat_toggle")
+                                    .automationId("instrument.noteRepeat.toggle")
+                                    .automationSelected(showNoteRepeatRail)
                             ) {
                                 Text(
                                     text = if (noteRepeatRate == NoteRepeatRate.OFF) "NR" else noteRepeatRate.label,
@@ -527,6 +545,7 @@ fun MelodicInstrumentView(
                                     }
                                     .padding(horizontal = 6.dp, vertical = 4.dp)
                                     .testTag("melodic_layout_toggle")
+                                    .automationId("instrument.layout.toggle")
                             ) {
                                 Text(
                                     text = when (padLayout) {
@@ -540,14 +559,14 @@ fun MelodicInstrumentView(
                             }
                             IconButton(
                                 onClick = { octave = (octave - 1).coerceAtLeast(1) },
-                                modifier = Modifier.size(36.dp).testTag("melodic_octave_down")
+                                modifier = Modifier.size(36.dp).testTag("melodic_octave_down").automationId("instrument.octaveDown")
                             ) {
                                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Octave Down", tint = tokens.textSecondary)
                             }
                             Text("C$octave", style = MaterialTheme.typography.labelSmall, color = tokens.textPrimary, modifier = Modifier.testTag("melodic_octave_label"))
                             IconButton(
                                 onClick = { octave = (octave + 1).coerceAtMost(6) },
-                                modifier = Modifier.size(36.dp).testTag("melodic_octave_up")
+                                modifier = Modifier.size(36.dp).testTag("melodic_octave_up").automationId("instrument.octaveUp")
                             ) {
                                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Octave Up", tint = tokens.textSecondary)
                             }
@@ -580,7 +599,9 @@ fun MelodicInstrumentView(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onNoteRepeatChange(rate)
                                         }
-                                        .testTag("melodic_note_repeat_${rate.name}"),
+                                        .testTag("melodic_note_repeat_${rate.name}")
+                                        .automationId("instrument.noteRepeat.${rate.name.lowercase()}")
+                                        .automationSelected(rate == noteRepeatRate),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -642,7 +663,7 @@ fun MelodicInstrumentView(
             IconButton(
                 onClick = onClearCapture,
                 enabled = capturedNoteCount > 0,
-                modifier = Modifier.size(48.dp).testTag("instrument_clear_capture_button")
+                modifier = Modifier.size(48.dp).testTag("instrument_clear_capture_button").automationId("instrument.clearCapture")
             ) {
                 Icon(
                     Icons.Default.Close,
@@ -658,7 +679,8 @@ fun MelodicInstrumentView(
                     .background(if (capturedNoteCount > 0) accent.copy(alpha = 0.16f) else tokens.bg)
                     .border(0.5.dp, if (capturedNoteCount > 0) accent else tokens.border, RoundedCornerShape(4.dp))
                     .clickable(onClick = onCapture)
-                    .testTag("instrument_capture_button"),
+                    .testTag("instrument_capture_button")
+                    .automationId("performance.capture"),
                 contentAlignment = Alignment.Center
             ) {
                 val capLabel = if (capturedNoteCount > 0) "Capture ($capturedNoteCount)" else "Capture"
@@ -673,7 +695,8 @@ fun MelodicInstrumentView(
                         .border(0.5.dp, tokens.border, RoundedCornerShape(4.dp))
                         .clickable(onClick = onCaptureOverdub)
                         .padding(horizontal = 10.dp)
-                        .testTag("instrument_overdub_button"),
+                        .testTag("instrument_overdub_button")
+                        .automationId("performance.captureOverdub"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("+Dub", style = MaterialTheme.typography.labelSmall, color = tokens.textPrimary)
@@ -734,6 +757,8 @@ private fun SubtractiveSynthControls(
                             .clickable { onApplyPreset(spec.name, spec.params) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .testTag("synth_preset_${spec.name.lowercase().replace(" ", "_")}")
+                            .automationId("instrument.preset.${spec.name.lowercase().replace(" ", "_")}")
+                            .automationSelected(presetName == spec.name)
                     ) {
                         Text(spec.name, style = MaterialTheme.typography.labelSmall, color = if (sel) accent else tokens.textSecondary)
                     }
@@ -849,19 +874,19 @@ private fun MelodicSamplerControls(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (hasSample) {
-                        IconButton(onClick = onAuditionSample, modifier = Modifier.size(32.dp).testTag("sampler_play_btn")) {
+                        IconButton(onClick = onAuditionSample, modifier = Modifier.size(32.dp).testTag("sampler_play_btn").automationId("instrument.sampler.play")) {
                             Icon(Icons.Default.PlayArrow, contentDescription = "Audition Sample", tint = accent, modifier = Modifier.size(18.dp))
                         }
                         IconButton(onClick = { zoomWaveform = !zoomWaveform }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.ZoomIn, contentDescription = "Zoom Trim", tint = if (zoomWaveform) accent else tokens.textSecondary, modifier = Modifier.size(16.dp))
                         }
-                        IconButton(onClick = onClearSample, modifier = Modifier.size(32.dp).testTag("sampler_clear_btn")) {
+                        IconButton(onClick = onClearSample, modifier = Modifier.size(32.dp).testTag("sampler_clear_btn").automationId("instrument.sampler.clear")) {
                             Icon(Icons.Default.Delete, contentDescription = "Clear Sample", tint = tokens.textMuted, modifier = Modifier.size(16.dp))
                         }
                     }
                     IconButton(
                         onClick = onToggleMic,
-                        modifier = Modifier.size(36.dp).testTag("sampler_mic_btn")
+                        modifier = Modifier.size(36.dp).testTag("sampler_mic_btn").automationId("instrument.sampler.mic")
                     ) {
                         Icon(
                             if (isMicRecording) Icons.Default.Stop else Icons.Default.Mic,
@@ -1029,6 +1054,7 @@ private fun MelodicMultitouchPads(
                 }
             }
             .testTag("melodic_pad_grid")
+            .automationId("instrument.padGrid")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             for (r in 0 until rows) {
@@ -1052,6 +1078,7 @@ private fun MelodicMultitouchPads(
                                 .border(0.5.dp, if (cell.isRoot && !pressed) accent.copy(alpha = 0.45f) else tokens.border, RoundedCornerShape(2.dp))
                                 .padding(4.dp)
                                 .testTag("melodic_pad_${r}_${c}")
+                                .automationId("instrument.pad.${cell.midiNote}")
                         ) {
                             if (showLabels) {
                                 Text(

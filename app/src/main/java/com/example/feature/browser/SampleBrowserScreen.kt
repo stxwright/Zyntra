@@ -51,6 +51,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.database.SampleEntity
 import com.example.core.design.StudioTopBar
 import com.example.core.design.WaveformDisplay
@@ -110,11 +112,13 @@ fun SampleBrowserScreen(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.sample_browser")
     ) {
         StudioTopBar(
             title = "Sample Browser",
             onBack = onBack,
             backTestTag = "sample_browser_back",
+            backAutomationId = "sampleBrowser.back",
             trailingContent = {
                 Row {
                     IconButton(
@@ -126,7 +130,10 @@ fun SampleBrowserScreen(
                                 if (ok) onStartMicRecord() else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         },
-                        modifier = Modifier.size(48.dp).testTag("browser_mic_button")
+                        modifier = Modifier.size(48.dp)
+                            .testTag("browser_mic_button")
+                            .automationId("sampleBrowser.mic")
+                            .automationSelected(isMicRecording)
                     ) {
                         Icon(
                             if (isMicRecording) Icons.Default.Stop else Icons.Default.Mic,
@@ -136,7 +143,9 @@ fun SampleBrowserScreen(
                     }
                     IconButton(
                         onClick = { importLauncher.launch(arrayOf("audio/*")) },
-                        modifier = Modifier.size(48.dp).testTag("browser_import_button")
+                        modifier = Modifier.size(48.dp)
+                            .testTag("browser_import_button")
+                            .automationId("sampleBrowser.import")
                     ) {
                         Icon(Icons.Default.FileOpen, contentDescription = "Import Audio", tint = TrackPalette[1])
                     }
@@ -170,7 +179,9 @@ fun SampleBrowserScreen(
                 onValueChange = { search = it },
                 placeholder = { Text("Search samples...") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("sample_search_input")
+                modifier = Modifier.fillMaxWidth()
+                    .testTag("sample_search_input")
+                    .automationId("sampleBrowser.search")
             )
             Spacer(Modifier.height(6.dp))
             Row(
@@ -185,6 +196,8 @@ fun SampleBrowserScreen(
                             .background(if (sel) TrackPalette[1] else tokens.padIdle)
                             .clickable { selectedCategory = cat }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .automationId("sampleBrowser.category.${cat.lowercase().replace(" ", "_")}")
+                            .automationSelected(sel)
                     ) {
                         Text(cat, style = MaterialTheme.typography.labelSmall, color = if (sel) Color.Black else tokens.textSecondary)
                     }
@@ -206,12 +219,13 @@ fun SampleBrowserScreen(
                         .border(0.5.dp, tokens.border, RoundedCornerShape(4.dp))
                         .clickable { onAssignSample(s) }
                         .padding(8.dp)
-                        .testTag("sample_row_${s.id}"),
+                        .testTag("sample_row_${s.id}")
+                        .automationId("sampleBrowser.sample.${s.id}"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
                         onClick = { onPreviewSample(s) },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(40.dp).automationId("sampleBrowser.preview.${s.id}")
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Preview", tint = TrackPalette[1])
                     }
@@ -220,14 +234,20 @@ fun SampleBrowserScreen(
                         Text("${s.folder} · ${s.durationMs} ms · ${s.sampleRate / 1000}kHz", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
                     }
                     WaveformDisplay(peaks = peaks, accentColor = TrackPalette[3], modifier = Modifier.width(68.dp).height(28.dp))
-                    IconButton(onClick = { onToggleFavorite(s) }, modifier = Modifier.size(40.dp)) {
+                    IconButton(
+                        onClick = { onToggleFavorite(s) },
+                        modifier = Modifier.size(40.dp).automationId("sampleBrowser.favorite.${s.id}")
+                    ) {
                         Icon(
                             if (s.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = "Favorite",
                             tint = if (s.isFavorite) TrackPalette[0] else tokens.textMuted
                         )
                     }
-                    IconButton(onClick = { onAssignSample(s) }, modifier = Modifier.size(40.dp)) {
+                    IconButton(
+                        onClick = { onAssignSample(s) },
+                        modifier = Modifier.size(40.dp).automationId("sampleBrowser.assign.${s.id}")
+                    ) {
                         Icon(Icons.Default.Add, contentDescription = "Assign Sample", tint = TrackPalette[2])
                     }
                 }

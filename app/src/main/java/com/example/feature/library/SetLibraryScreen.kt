@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.automation.automationId
 import com.example.core.database.ProjectEntity
 import com.example.core.design.GenerativeSetArtwork
 import com.example.core.project.NoteSet
@@ -112,6 +113,7 @@ fun SetLibraryScreen(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.library")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Minimal Studio Header
@@ -132,19 +134,19 @@ fun SetLibraryScreen(
                 Spacer(Modifier.weight(1f))
                 IconButton(
                     onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                    modifier = Modifier.size(48.dp).testTag("import_set_button")
+                    modifier = Modifier.size(48.dp).testTag("import_set_button").automationId("project.import")
                 ) {
                     Icon(Icons.Default.FileOpen, contentDescription = "Import Set", tint = tokens.textSecondary)
                 }
                 IconButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.size(48.dp).testTag("library_settings_button")
+                    modifier = Modifier.size(48.dp).testTag("library_settings_button").automationId("settings.open")
                 ) {
                     Icon(Icons.Default.Settings, contentDescription = "Settings", tint = tokens.textSecondary)
                 }
                 IconButton(
                     onClick = { showNewDialog = true },
-                    modifier = Modifier.size(48.dp).testTag("new_set_button")
+                    modifier = Modifier.size(48.dp).testTag("new_set_button").automationId("project.create")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "New Set", tint = TrackPalette[1])
                 }
@@ -171,10 +173,14 @@ fun SetLibraryScreen(
                             color = tokens.textSecondary
                         )
                     }
-                    TextButton(onClick = onDismissAutosave) { Text("Discard", color = tokens.textSecondary) }
+                    TextButton(
+                        onClick = onDismissAutosave,
+                        modifier = Modifier.automationId("project.autosave.discard")
+                    ) { Text("Discard", color = tokens.textSecondary) }
                     Button(
                         onClick = onRecoverAutosave,
-                        colors = ButtonDefaults.buttonColors(containerColor = TrackPalette[3], contentColor = Color.Black)
+                        colors = ButtonDefaults.buttonColors(containerColor = TrackPalette[3], contentColor = Color.Black),
+                        modifier = Modifier.automationId("project.autosave.recover")
                     ) { Text("Recover") }
                 }
             }
@@ -204,6 +210,7 @@ fun SetLibraryScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                             .testTag("library_search_input")
+                            .automationId("project.search")
                     )
                 }
 
@@ -224,9 +231,15 @@ fun SetLibraryScreen(
                                 color = tokens.textSecondary
                             )
                             if (projects.isEmpty()) {
-                                Button(onClick = { showNewDialog = true }) { Text("Create First Set") }
+                                Button(
+                                    onClick = { showNewDialog = true },
+                                    modifier = Modifier.automationId("project.create.first")
+                                ) { Text("Create First Set") }
                             } else {
-                                OutlinedButton(onClick = { searchQuery = "" }) { Text("Clear Filter") }
+                                OutlinedButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.automationId("project.search.clear")
+                                ) { Text("Clear Filter") }
                             }
                         }
                     }
@@ -311,7 +324,8 @@ private fun SetProjectRow(
             .border(0.5.dp, if (isPreviewing) TrackPalette[1] else tokens.border, RoundedCornerShape(4.dp))
             .clickable(onClick = onOpen)
             .padding(8.dp)
-            .testTag("set_item_${project.id}"),
+            .testTag("set_item_${project.id}")
+            .automationId("project.item.${project.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         GenerativeSetArtwork(
@@ -351,7 +365,9 @@ private fun SetProjectRow(
         }
         IconButton(
             onClick = onPreview,
-            modifier = Modifier.size(48.dp).testTag("preview_set_${project.id}")
+            modifier = Modifier.size(48.dp)
+                .testTag("preview_set_${project.id}")
+                .automationId("project.preview.${project.id}")
         ) {
             Icon(
                 imageVector = if (isPreviewing) Icons.Default.Stop else Icons.Default.PlayArrow,
@@ -362,16 +378,36 @@ private fun SetProjectRow(
         Box {
             IconButton(
                 onClick = { menuExpanded = true },
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(48.dp).automationId("project.menu.${project.id}")
             ) {
                 Icon(Icons.Default.MoreVert, contentDescription = "Set options", tint = tokens.textSecondary)
             }
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                DropdownMenuItem(text = { Text("Open") }, onClick = { menuExpanded = false; onOpen() })
-                DropdownMenuItem(text = { Text("Rename") }, onClick = { menuExpanded = false; onRename() })
-                DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuExpanded = false; onDuplicate() })
-                DropdownMenuItem(text = { Text("Export Project") }, onClick = { menuExpanded = false; onExport() })
-                DropdownMenuItem(text = { Text("Delete") }, onClick = { menuExpanded = false; onDelete() })
+                DropdownMenuItem(
+                    text = { Text("Open") },
+                    onClick = { menuExpanded = false; onOpen() },
+                    modifier = Modifier.automationId("project.open.${project.id}")
+                )
+                DropdownMenuItem(
+                    text = { Text("Rename") },
+                    onClick = { menuExpanded = false; onRename() },
+                    modifier = Modifier.automationId("project.rename.${project.id}")
+                )
+                DropdownMenuItem(
+                    text = { Text("Duplicate") },
+                    onClick = { menuExpanded = false; onDuplicate() },
+                    modifier = Modifier.automationId("project.duplicate.${project.id}")
+                )
+                DropdownMenuItem(
+                    text = { Text("Export Project") },
+                    onClick = { menuExpanded = false; onExport() },
+                    modifier = Modifier.automationId("project.export.${project.id}")
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete") },
+                    onClick = { menuExpanded = false; onDelete() },
+                    modifier = Modifier.automationId("project.delete.${project.id}")
+                )
             }
         }
     }
@@ -395,20 +431,34 @@ private fun NewSetDialog(
                     onValueChange = { name = it },
                     label = { Text("Set Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("new_set_name_input")
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("new_set_name_input")
+                        .automationId("project.name")
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("Tempo: ${bpm.roundToInt()} BPM", style = MaterialTheme.typography.labelMedium)
-                Slider(value = bpm, onValueChange = { bpm = it }, valueRange = 60f..180f)
+                Slider(
+                    value = bpm,
+                    onValueChange = { bpm = it },
+                    valueRange = 60f..180f,
+                    modifier = Modifier.automationId("project.bpm")
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = { onCreate(name, bpm.roundToInt().toFloat()) },
-                modifier = Modifier.testTag("confirm_new_set_button")
+                modifier = Modifier
+                    .testTag("confirm_new_set_button")
+                    .automationId("project.create.confirm")
             ) { Text("Create") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.automationId("project.create.cancel")
+            ) { Text("Cancel") }
+        }
     )
 }
 
@@ -417,7 +467,8 @@ fun RenameDialog(
     title: String,
     initialName: String,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    automationPrefix: String = "dialog.rename"
 ) {
     var text by remember { mutableStateOf(initialName) }
     AlertDialog(
@@ -428,11 +479,21 @@ fun RenameDialog(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().automationId("$automationPrefix.input")
             )
         },
-        confirmButton = { Button(onClick = { onConfirm(text) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(text) },
+                modifier = Modifier.automationId("$automationPrefix.confirm")
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.automationId("$automationPrefix.cancel")
+            ) { Text("Cancel") }
+        }
     )
 }
 
@@ -483,13 +544,17 @@ private fun OnboardingOverlay(onDismiss: () -> Unit) {
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.testTag("skip_onboarding_button")
+                    modifier = Modifier
+                        .testTag("skip_onboarding_button")
+                        .automationId("onboarding.skip")
                 ) { Text("Skip") }
                 Button(
                     onClick = {
                         if (step < slides.lastIndex) step++ else onDismiss()
                     },
-                    modifier = Modifier.testTag("next_onboarding_button")
+                    modifier = Modifier
+                        .testTag("next_onboarding_button")
+                        .automationId("onboarding.next")
                 ) {
                     Text(if (step < slides.lastIndex) "Next" else "Open Studio")
                 }

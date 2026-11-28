@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.audio.TransportTelemetryState
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.common.GlobalQuantization
 import com.example.core.common.MelodicPadLayout
 import com.example.core.common.MusicalTheory
@@ -75,8 +77,14 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.settings")
     ) {
-        StudioTopBar(title = "Studio Settings", onBack = onBack, backTestTag = "settings_back_button")
+        StudioTopBar(
+            title = "Studio Settings",
+            onBack = onBack,
+            backTestTag = "settings_back_button",
+            backAutomationId = "settings.back"
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -288,14 +296,23 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    automationId: String = "settings.${label.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')}",
+    onChange: (Boolean) -> Unit
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = LocalStudioTokens.current.textPrimary)
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            modifier = Modifier.automationId(automationId).automationSelected(checked)
+        )
     }
 }
 
@@ -304,6 +321,7 @@ private fun <T> ChipSelectRow(
     label: String,
     options: List<Pair<T, String>>,
     selected: T,
+    automationIdPrefix: String = "settings.${label.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')}",
     onSelect: (T) -> Unit
 ) {
     val tokens = LocalStudioTokens.current
@@ -322,6 +340,8 @@ private fun <T> ChipSelectRow(
                         .border(0.5.dp, if (isSel) TrackPalette[1] else tokens.border, RoundedCornerShape(3.dp))
                         .clickable { onSelect(value) }
                         .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .automationId("$automationIdPrefix.${value.toString().lowercase()}")
+                        .automationSelected(isSel)
                 ) {
                     Text(text, style = MaterialTheme.typography.labelSmall, color = if (isSel) Color.Black else tokens.textPrimary)
                 }
@@ -367,25 +387,29 @@ fun ExportAudioDialog(
                 ChipSelectRow(
                     "Scope",
                     listOf(0 to "Full Set", 1 to "Scene ${selectedSceneIndex + 1}", 2 to "Track ${selectedTrackIndex + 1}"),
-                    scopeMode
+                    scopeMode,
+                    automationIdPrefix = "export.scope"
                 ) { scopeMode = it }
 
                 ChipSelectRow(
                     "WAV Format",
                     listOf(16 to "16-bit PCM", 24 to "24-bit PCM", 32 to "32-bit Float"),
-                    bitDepth
+                    bitDepth,
+                    automationIdPrefix = "export.bitDepth"
                 ) { bitDepth = it }
 
                 ChipSelectRow(
                     "Sample Rate",
                     listOf(44100 to "44.1 kHz", 48000 to "48 kHz"),
-                    sampleRate
+                    sampleRate,
+                    automationIdPrefix = "export.sampleRate"
                 ) { sampleRate = it }
 
                 ChipSelectRow(
                     "Length",
                     listOf(2 to "2 Bars", 4 to "4 Bars", 8 to "8 Bars", 16 to "16 Bars"),
-                    bars
+                    bars,
+                    automationIdPrefix = "export.bars"
                 ) { bars = it }
 
                 if (exportProgress != null) {
@@ -430,26 +454,42 @@ fun ExportAudioDialog(
         },
         confirmButton = {
             if (exportProgress != null) {
-                OutlinedButton(onClick = onCancelExport) { Text("Cancel Render") }
+                OutlinedButton(
+                    onClick = onCancelExport,
+                    modifier = Modifier.automationId("export.cancel")
+                ) { Text("Cancel Render") }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = {
-                        val safeMid = com.example.core.audio.WavExportHelper.sanitizeFileBaseName(set.name)
-                        midLauncher.launch("$safeMid.mid")
-                    }) {
+                    OutlinedButton(
+                        onClick = {
+                            val safeMid = com.example.core.audio.WavExportHelper.sanitizeFileBaseName(set.name)
+                            midLauncher.launch("$safeMid.mid")
+                        },
+                        modifier = Modifier.automationId("export.midi")
+                    ) {
                         Text("MIDI")
                     }
-                    OutlinedButton(onClick = { folderLauncher.launch(null) }) {
+                    OutlinedButton(
+                        onClick = { folderLauncher.launch(null) },
+                        modifier = Modifier.automationId("export.folder")
+                    ) {
                         Text("Folder")
                     }
                     Button(
                         onClick = { onExportWavDownloads(bitDepth, sampleRate, scopeMode, selectedSceneIndex, selectedTrackIndex, bars) },
-                        modifier = Modifier.testTag("confirm_export_wav")
+                        modifier = Modifier
+                            .testTag("confirm_export_wav")
+                            .automationId("export.wav")
                     ) { Text("Export WAV") }
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.automationId("export.close")
+            ) { Text("Close") }
+        }
     )
 }
 

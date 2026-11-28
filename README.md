@@ -133,6 +133,23 @@ Release signing uses the following environment variables:
 
 The configured key alias is `upload`. Keep your keystore and credentials private. **Never commit signing keys, passwords, API keys or local environment files.**
 
+## 🤖 Automation for emulator/LLM control
+
+Debug builds expose a versioned, semantics-based interaction API over a local
+`ContentProvider`. It supports structured inspection, stable element IDs, semantic taps/text
+entry/scrolls, condition waits, batched actions, piano-roll/domain operations, and explicit
+screenshot fallback.
+
+```bash
+python3 tools/automation/zyntra_automation.py status
+python3 tools/automation/zyntra_automation.py inspect
+python3 tools/automation/zyntra_automation.py execute --actions-file actions.json
+```
+
+See [docs/AUTOMATION.md](docs/AUTOMATION.md) for the protocol, operation list, safety rules,
+measurements, and limitations. The provider is debug-only; release builds have no external
+automation surface.
+
 ## 🗂️ Project compatibility
 
 ZYNTRA stores projects locally and supports project serialization and export. The current codebase retains the historical `.notecraft.json` extension for compatibility with existing project data. This legacy extension and internal class names do not change the displayed app name: **ZYNTRA**.

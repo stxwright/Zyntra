@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -52,8 +53,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.core.automation.AutomationHost
+import com.example.core.automation.AutomationNavigator
+import com.example.core.automation.AutomationRuntime
+import com.example.core.automation.automationScreenForRoute
 import com.example.core.project.StudioViewModel
 import com.example.core.project.TrackType
 import com.example.feature.browser.SampleBrowserScreen
@@ -99,7 +105,10 @@ class MainActivity : ComponentActivity() {
             }
 
             NoteCraftTheme(highContrast = settings.highContrastTheme) {
-                NoteCraftApp(vm = vm)
+                NoteCraftApp(
+                    vm = vm,
+                    automation = (application as NoteCraftApplication).automation
+                )
             }
         }
     }
@@ -129,10 +138,73 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun NoteCraftApp(vm: StudioViewModel) {
+fun NoteCraftApp(
+    vm: StudioViewModel,
+    automation: AutomationRuntime? = null
+) {
     val tokens = LocalStudioTokens.current
     val navController = rememberNavController()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val localContext = LocalContext.current
+    val currentActivity = localContext as? ComponentActivity
+
+    val automationNavigator = remember(navController) {
+        object : AutomationNavigator {
+            override fun navigate(screen: String): Boolean {
+                return when (screen) {
+                    "library" -> {
+                        if (navController.currentDestination?.route
+                                ?.contains("Library", ignoreCase = true) == true
+                        ) {
+                            true
+                        } else {
+                            navController.popBackStack(NoteCraftRoute.Library, inclusive = false)
+                        }
+                    }
+                    "session" -> {
+                        navController.navigate(NoteCraftRoute.Session) { launchSingleTop = true }
+                        true
+                    }
+                    "instrument" -> {
+                        navController.navigate(NoteCraftRoute.Instrument) { launchSingleTop = true }
+                        true
+                    }
+                    "piano_roll" -> {
+                        navController.navigate(NoteCraftRoute.PianoRoll) { launchSingleTop = true }
+                        true
+                    }
+                    "sample_browser" -> {
+                        navController.navigate(NoteCraftRoute.SampleBrowser(-1)) { launchSingleTop = true }
+                        true
+                    }
+                    "settings" -> {
+                        navController.navigate(NoteCraftRoute.Settings) { launchSingleTop = true }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+    }
+    val automationHost = remember(currentActivity, vm, automationNavigator) {
+        currentActivity?.let { AutomationHost(it, vm, automationNavigator) }
+    }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentScreen = automationScreenForRoute(backStackEntry?.destination?.route)
+
+    DisposableEffect(automationHost, automation) {
+        if (automationHost != null && automation != null) {
+            automation.attachHost(automationHost)
+        }
+        onDispose {
+            if (automationHost != null && automation != null) {
+                automation.detachHost(automationHost)
+            }
+        }
+    }
+    LaunchedEffect(automationHost, currentScreen) {
+        automationHost?.screen?.value = currentScreen
+    }
 
     val currentSet by vm.currentSet.collectAsStateWithLifecycle()
     val projects by vm.projects.collectAsStateWithLifecycle()
@@ -315,7 +387,9 @@ fun NoteCraftApp(vm: StudioViewModel) {
                         onToggleSolo = vm::toggleTrackSolo,
                         onMasterVolume = vm::setMasterVolume,
                         onDismissMissingSamples = vm::clearMissingSamples,
-                        capturedNoteCount = capturedNoteCount
+                        capturedNoteCount = capturedNoteCount,
+                        selectedTrackIndex = selectedTrackIdx,
+                        selectedSceneIndex = selectedSceneIdx
                     )
                 }
 
@@ -479,7 +553,8 @@ fun NoteCraftApp(vm: StudioViewModel) {
                             timeSigNum = currentSet.timeSigNum,
                             rootNote = currentSet.rootNote,
                             scaleType = currentSet.scaleType,
-                            onCheckpointUndo = vm::checkpointUndo
+                            onCheckpointUndo = vm::checkpointUndo,
+                            automation = automation
                         )
                     }
                 }

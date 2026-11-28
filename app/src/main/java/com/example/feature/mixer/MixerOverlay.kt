@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.audio.TransportTelemetryState
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.design.LevelMeterBar
 import com.example.core.project.NoteSet
 import com.example.ui.theme.LocalStudioTokens
@@ -98,7 +100,9 @@ fun MixerPanel(
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(if (track.muted) Color(0xFFF59E0B) else tokens.padIdle)
                                 .clickable { onToggleMute(idx) }
-                                .testTag("mixer_mute_$idx"),
+                                .testTag("mixer_mute_$idx")
+                                .automationId("track.mute.${track.id}")
+                                .automationSelected(track.muted),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("M", style = MaterialTheme.typography.labelSmall, color = if (track.muted) Color.Black else tokens.textPrimary)
@@ -110,7 +114,9 @@ fun MixerPanel(
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(if (track.soloed) Color(0xFF22D3EE) else tokens.padIdle)
                                 .clickable { onToggleSolo(idx) }
-                                .testTag("mixer_solo_$idx"),
+                                .testTag("mixer_solo_$idx")
+                                .automationId("track.solo.${track.id}")
+                                .automationSelected(track.soloed),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("S", style = MaterialTheme.typography.labelSmall, color = if (track.soloed) Color.Black else tokens.textPrimary)
@@ -128,7 +134,9 @@ fun MixerPanel(
                         onValueChange = { onPanChange(idx, it) },
                         valueRange = -1f..1f,
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
-                        modifier = Modifier.height(22.dp)
+                        modifier = Modifier
+                            .height(22.dp)
+                            .automationId("track.pan.${track.id}")
                     )
                     Spacer(Modifier.height(2.dp))
                     Row(
@@ -154,7 +162,8 @@ fun MixerPanel(
                                 value = track.volume,
                                 onValueChange = { onVolumeChange(idx, it) },
                                 valueRange = 0f..1.2f,
-                                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
+                                modifier = Modifier.automationId("track.volume.${track.id}")
                             )
                         }
                     }
@@ -186,7 +195,8 @@ fun MixerPanel(
                     .clip(RoundedCornerShape(3.dp))
                     .background(tokens.padIdle)
                     .clickable(onClick = onOpenMasterFx)
-                    .testTag("master_fx_button"),
+                    .testTag("master_fx_button")
+                    .automationId("master.fx.open"),
                 contentAlignment = Alignment.Center
             ) {
                 Text("FX", style = MaterialTheme.typography.labelSmall, color = tokens.textPrimary)
@@ -214,7 +224,9 @@ fun MixerPanel(
                 value = set.masterVolume,
                 onValueChange = onMasterVolumeChange,
                 valueRange = 0f..1.2f,
-                modifier = Modifier.height(24.dp)
+                modifier = Modifier
+                    .height(24.dp)
+                    .automationId("master.volume")
             )
         }
     }

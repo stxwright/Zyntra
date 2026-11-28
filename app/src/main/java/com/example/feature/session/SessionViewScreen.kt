@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.core.audio.TransportTelemetryState
+import com.example.core.automation.automationId
+import com.example.core.automation.automationSelected
 import com.example.core.common.GlobalQuantization
 import com.example.core.common.MusicalTheory
 import com.example.core.common.ScaleType
@@ -134,7 +136,9 @@ fun SessionViewScreen(
     onMasterVolume: (Float) -> Unit,
     onDismissMissingSamples: () -> Unit,
     modifier: Modifier = Modifier,
-    capturedNoteCount: Int = 0
+    capturedNoteCount: Int = 0,
+    selectedTrackIndex: Int = -1,
+    selectedSceneIndex: Int = -1
 ) {
     val tokens = LocalStudioTokens.current
     val haptic = LocalHapticFeedback.current
@@ -157,11 +161,13 @@ fun SessionViewScreen(
         modifier = modifier
             .fillMaxSize()
             .background(tokens.bg)
+            .automationId("screen.session")
     ) {
         StudioTopBar(
             title = set.name,
             onBack = onBackToLibrary,
             backTestTag = "session_back_button",
+            backAutomationId = "session.back",
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -175,11 +181,14 @@ fun SessionViewScreen(
                             .clickable { showTempoDialog = true }
                             .padding(horizontal = 8.dp, vertical = 6.dp)
                             .testTag("tempo_key_button")
+                            .automationId("session.tempo")
                     )
                     Box {
                         IconButton(
                             onClick = { showMoreMenu = true },
-                            modifier = Modifier.size(48.dp).testTag("session_menu_button")
+                            modifier = Modifier.size(48.dp)
+                                .testTag("session_menu_button")
+                                .automationId("session.menu")
                         ) {
                             Icon(Icons.Default.Tune, contentDescription = "Session Menu", tint = tokens.textSecondary)
                         }
@@ -187,26 +196,31 @@ fun SessionViewScreen(
                             DropdownMenuItem(
                                 text = { Text("Save Set") },
                                 leadingIcon = { Icon(Icons.Default.Save, null) },
-                                onClick = { showMoreMenu = false; onSaveSet() }
+                                onClick = { showMoreMenu = false; onSaveSet() },
+                                modifier = Modifier.automationId("project.save")
                             )
                             DropdownMenuItem(
                                 text = { Text("Export Audio / MIDI") },
                                 leadingIcon = { Icon(Icons.Default.IosShare, null) },
-                                onClick = { showMoreMenu = false; onOpenExport() }
+                                onClick = { showMoreMenu = false; onOpenExport() },
+                                modifier = Modifier.automationId("project.export")
                             )
                             DropdownMenuItem(
                                 text = { Text("Sample Browser") },
                                 leadingIcon = { Icon(Icons.Default.FolderOpen, null) },
-                                onClick = { showMoreMenu = false; onOpenSampleBrowser() }
+                                onClick = { showMoreMenu = false; onOpenSampleBrowser() },
+                                modifier = Modifier.automationId("sampleBrowser.open")
                             )
                             DropdownMenuItem(
                                 text = { Text("Restart Transport") },
-                                onClick = { showMoreMenu = false; onRestart() }
+                                onClick = { showMoreMenu = false; onRestart() },
+                                modifier = Modifier.automationId("transport.restart")
                             )
                             DropdownMenuItem(
                                 text = { Text("Settings") },
                                 leadingIcon = { Icon(Icons.Default.Settings, null) },
-                                onClick = { showMoreMenu = false; onOpenSettings() }
+                                onClick = { showMoreMenu = false; onOpenSettings() },
+                                modifier = Modifier.automationId("settings.open")
                             )
                         }
                     }
@@ -228,7 +242,10 @@ fun SessionViewScreen(
                     color = Color.White,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onDismissMissingSamples) { Text("Dismiss", color = Color.White) }
+                TextButton(
+                    onClick = onDismissMissingSamples,
+                    modifier = Modifier.automationId("session.missingSamples.dismiss")
+                ) { Text("Dismiss", color = Color.White) }
             }
         }
 
@@ -281,6 +298,8 @@ fun SessionViewScreen(
                                 )
                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                                 .testTag("track_header_$ti")
+                                .automationId("track.open.${track.id}")
+                                .automationSelected(ti == selectedTrackIndex)
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
@@ -324,18 +343,46 @@ fun SessionViewScreen(
                                 expanded = contextTrack == ti,
                                 onDismissRequest = { contextTrack = null }
                             ) {
-                                DropdownMenuItem(text = { Text("Open Instrument") }, onClick = { contextTrack = null; onOpenTrackInstrument(ti) })
-                                DropdownMenuItem(text = { Text("Rename Track") }, onClick = { contextTrack = null; renameTrackTarget = ti })
-                                DropdownMenuItem(text = { Text("Duplicate Track") }, onClick = { contextTrack = null; onDuplicateTrack(ti) })
-                                DropdownMenuItem(text = { Text("Cycle Color") }, onClick = { contextTrack = null; onChangeTrackColor(ti, (track.colorIndex + 1) % TrackPalette.size) })
+                                DropdownMenuItem(
+                                    text = { Text("Open Instrument") },
+                                    onClick = { contextTrack = null; onOpenTrackInstrument(ti) },
+                                    modifier = Modifier.automationId("track.menu.open.${track.id}")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Rename Track") },
+                                    onClick = { contextTrack = null; renameTrackTarget = ti },
+                                    modifier = Modifier.automationId("track.menu.rename.${track.id}")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Duplicate Track") },
+                                    onClick = { contextTrack = null; onDuplicateTrack(ti) },
+                                    modifier = Modifier.automationId("track.menu.duplicate.${track.id}")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Cycle Color") },
+                                    onClick = { contextTrack = null; onChangeTrackColor(ti, (track.colorIndex + 1) % TrackPalette.size) },
+                                    modifier = Modifier.automationId("track.menu.color.${track.id}")
+                                )
                                 if (ti > 0) {
-                                    DropdownMenuItem(text = { Text("Move Left") }, onClick = { contextTrack = null; onMoveTrack(ti, ti - 1) })
+                                    DropdownMenuItem(
+                                        text = { Text("Move Left") },
+                                        onClick = { contextTrack = null; onMoveTrack(ti, ti - 1) },
+                                        modifier = Modifier.automationId("track.menu.moveLeft.${track.id}")
+                                    )
                                 }
                                 if (ti < set.tracks.lastIndex) {
-                                    DropdownMenuItem(text = { Text("Move Right") }, onClick = { contextTrack = null; onMoveTrack(ti, ti + 1) })
+                                    DropdownMenuItem(
+                                        text = { Text("Move Right") },
+                                        onClick = { contextTrack = null; onMoveTrack(ti, ti + 1) },
+                                        modifier = Modifier.automationId("track.menu.moveRight.${track.id}")
+                                    )
                                 }
                                 if (set.tracks.size > 1) {
-                                    DropdownMenuItem(text = { Text("Delete Track") }, onClick = { contextTrack = null; onDeleteTrack(ti) })
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Track") },
+                                        onClick = { contextTrack = null; onDeleteTrack(ti) },
+                                        modifier = Modifier.automationId("track.menu.delete.${track.id}")
+                                    )
                                 }
                             }
                         }
@@ -348,7 +395,8 @@ fun SessionViewScreen(
                                 .fillMaxHeight()
                                 .border(0.5.dp, tokens.border)
                                 .clickable { showAddTrackDialog = true }
-                                .testTag("add_track_button"),
+                                .testTag("add_track_button")
+                                .automationId("track.add"),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "Add Track", tint = tokens.textSecondary)
@@ -384,7 +432,9 @@ fun SessionViewScreen(
                                         contextScene = si
                                     }
                                 )
-                                .testTag("scene_launch_$si"),
+                                .testTag("scene_launch_$si")
+                                .automationId("scene.launch.$si")
+                                .automationSelected(si == selectedSceneIndex),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -396,12 +446,36 @@ fun SessionViewScreen(
                                 expanded = contextScene == si,
                                 onDismissRequest = { contextScene = null }
                             ) {
-                                DropdownMenuItem(text = { Text("Launch Scene ${si + 1}") }, onClick = { contextScene = null; onLaunchScene(si) })
-                                DropdownMenuItem(text = { Text("Rename (${scene?.name ?: "Scene"})") }, onClick = { contextScene = null; renameSceneTarget = si })
-                                DropdownMenuItem(text = { Text("Duplicate Scene") }, onClick = { contextScene = null; onDuplicateScene(si) })
-                                if (si > 0) DropdownMenuItem(text = { Text("Move Up") }, onClick = { contextScene = null; onSwapScenes(si, si - 1) })
-                                if (si < 7) DropdownMenuItem(text = { Text("Move Down") }, onClick = { contextScene = null; onSwapScenes(si, si + 1) })
-                                DropdownMenuItem(text = { Text("Clear Scene Clips") }, onClick = { contextScene = null; onDeleteScene(si) })
+                                DropdownMenuItem(
+                                    text = { Text("Launch Scene ${si + 1}") },
+                                    onClick = { contextScene = null; onLaunchScene(si) },
+                                    modifier = Modifier.automationId("scene.menu.launch.$si")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Rename (${scene?.name ?: "Scene"})") },
+                                    onClick = { contextScene = null; renameSceneTarget = si },
+                                    modifier = Modifier.automationId("scene.menu.rename.$si")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Duplicate Scene") },
+                                    onClick = { contextScene = null; onDuplicateScene(si) },
+                                    modifier = Modifier.automationId("scene.menu.duplicate.$si")
+                                )
+                                if (si > 0) DropdownMenuItem(
+                                    text = { Text("Move Up") },
+                                    onClick = { contextScene = null; onSwapScenes(si, si - 1) },
+                                    modifier = Modifier.automationId("scene.menu.moveUp.$si")
+                                )
+                                if (si < 7) DropdownMenuItem(
+                                    text = { Text("Move Down") },
+                                    onClick = { contextScene = null; onSwapScenes(si, si + 1) },
+                                    modifier = Modifier.automationId("scene.menu.moveDown.$si")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Clear Scene Clips") },
+                                    onClick = { contextScene = null; onDeleteScene(si) },
+                                    modifier = Modifier.automationId("scene.menu.clear.$si")
+                                )
                             }
                         }
                     }
@@ -458,7 +532,9 @@ fun SessionViewScreen(
                                                 contextClip = ti to si
                                             }
                                         )
-                                        .testTag("clip_slot_${ti}_${si}"),
+                                        .testTag("clip_slot_${ti}_${si}")
+                                        .automationId("clip.slot.${track.id}.$si")
+                                        .automationSelected(ti == selectedTrackIndex && si == selectedSceneIndex),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (clip == null) {
@@ -502,15 +578,47 @@ fun SessionViewScreen(
                                         onDismissRequest = { contextClip = null }
                                     ) {
                                         if (clip == null) {
-                                            DropdownMenuItem(text = { Text("Create Clip") }, onClick = { contextClip = null; onCreateOrOpenClip(ti, si) })
-                                            DropdownMenuItem(text = { Text("Stop Track") }, onClick = { contextClip = null; onStopTrackClip(ti) })
+                                            DropdownMenuItem(
+                                                text = { Text("Create Clip") },
+                                                onClick = { contextClip = null; onCreateOrOpenClip(ti, si) },
+                                                modifier = Modifier.automationId("clip.menu.create.${track.id}.$si")
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Stop Track") },
+                                                onClick = { contextClip = null; onStopTrackClip(ti) },
+                                                modifier = Modifier.automationId("clip.menu.stop.${track.id}")
+                                            )
                                         } else {
-                                            DropdownMenuItem(text = { Text("Play Clip") }, onClick = { contextClip = null; onLaunchClip(ti, si) })
-                                            DropdownMenuItem(text = { Text("Edit MIDI / Notes") }, onClick = { contextClip = null; onOpenClipPianoRoll(ti, si) })
-                                            DropdownMenuItem(text = { Text("Duplicate Clip") }, onClick = { contextClip = null; onDuplicateClip(ti, si) })
-                                            DropdownMenuItem(text = { Text("Rename Clip") }, onClick = { contextClip = null; renameClipTarget = ti to si })
-                                            DropdownMenuItem(text = { Text("Cycle Color") }, onClick = { contextClip = null; onChangeClipColor(ti, si, (clip.colorIndex + 1) % TrackPalette.size) })
-                                            DropdownMenuItem(text = { Text("Delete Clip") }, onClick = { contextClip = null; onDeleteClip(ti, si) })
+                                            DropdownMenuItem(
+                                                text = { Text("Play Clip") },
+                                                onClick = { contextClip = null; onLaunchClip(ti, si) },
+                                                modifier = Modifier.automationId("clip.menu.launch.${track.id}.$si")
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Edit MIDI / Notes") },
+                                                onClick = { contextClip = null; onOpenClipPianoRoll(ti, si) },
+                                                modifier = Modifier.automationId("clip.menu.editMidi.${track.id}.$si")
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Duplicate Clip") },
+                                                onClick = { contextClip = null; onDuplicateClip(ti, si) },
+                                                modifier = Modifier.automationId("clip.menu.duplicate.${track.id}.$si")
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Rename Clip") },
+                                                onClick = { contextClip = null; renameClipTarget = ti to si },
+                                                modifier = Modifier.automationId("clip.menu.rename.${track.id}.$si")
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Cycle Color") },
+                                                onClick = { contextClip = null; onChangeClipColor(ti, si, (clip.colorIndex + 1) % TrackPalette.size) },
+                                                modifier = Modifier.automationId("clip.menu.color.${track.id}.$si")
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Delete Clip") },
+                                                onClick = { contextClip = null; onDeleteClip(ti, si) },
+                                                modifier = Modifier.automationId("clip.menu.delete.${track.id}.$si")
+                                            )
                                         }
                                     }
                                 }
@@ -552,7 +660,7 @@ fun SessionViewScreen(
             IconButton(
                 onClick = onUndo,
                 enabled = canUndo,
-                modifier = Modifier.size(48.dp).testTag("undo_button")
+                modifier = Modifier.size(48.dp).testTag("undo_button").automationId("session.undo")
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.Undo,
@@ -563,7 +671,7 @@ fun SessionViewScreen(
             IconButton(
                 onClick = onRedo,
                 enabled = canRedo,
-                modifier = Modifier.size(48.dp).testTag("redo_button")
+                modifier = Modifier.size(48.dp).testTag("redo_button").automationId("session.redo")
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.Redo,
@@ -580,7 +688,8 @@ fun SessionViewScreen(
                     .border(0.5.dp, if (capturedNoteCount > 0) TrackPalette[1] else tokens.border, RoundedCornerShape(4.dp))
                     .clickable(onClick = onCapture)
                     .padding(horizontal = 12.dp)
-                    .testTag("session_capture_button"),
+                    .testTag("session_capture_button")
+                    .automationId("performance.capture"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -592,7 +701,7 @@ fun SessionViewScreen(
             // Resample Master Output Button
             IconButton(
                 onClick = onToggleResample,
-                modifier = Modifier.size(48.dp).testTag("resample_button")
+                modifier = Modifier.size(48.dp).testTag("resample_button").automationId("performance.resample")
             ) {
                 Icon(
                     Icons.Default.FiberManualRecord,
@@ -603,7 +712,7 @@ fun SessionViewScreen(
             // Mixer Toggle
             IconButton(
                 onClick = { showMixer = !showMixer },
-                modifier = Modifier.size(48.dp).testTag("toggle_mixer_button")
+                modifier = Modifier.size(48.dp).testTag("toggle_mixer_button").automationId("mixer.toggle")
             ) {
                 Icon(
                     Icons.Default.Equalizer,
@@ -646,7 +755,9 @@ fun SessionViewScreen(
                     TrackType.entries.forEach { t ->
                         Button(
                             onClick = { showAddTrackDialog = false; onAddTrack(t) },
-                            modifier = Modifier.fillMaxWidth().testTag("add_track_type_${t.name}")
+                            modifier = Modifier.fillMaxWidth()
+                                .testTag("add_track_type_${t.name}")
+                                .automationId("track.add.${t.name.lowercase()}")
                         ) { Text(t.label) }
                     }
                 }
@@ -659,30 +770,48 @@ fun SessionViewScreen(
     renameTrackTarget?.let { ti ->
         val tr = set.tracks.getOrNull(ti)
         if (tr != null) {
-            RenameDialog("Rename Track", tr.name, { renameTrackTarget = null }) { newName ->
-                renameTrackTarget = null
-                onRenameTrack(ti, newName)
-            }
+            RenameDialog(
+                "Rename Track",
+                tr.name,
+                { renameTrackTarget = null },
+                onConfirm = { newName ->
+                    renameTrackTarget = null
+                    onRenameTrack(ti, newName)
+                },
+                automationPrefix = "track.rename"
+            )
         }
     }
 
     renameClipTarget?.let { (ti, si) ->
         val clip = set.tracks.getOrNull(ti)?.clips?.get(si)
         if (clip != null) {
-            RenameDialog("Rename Clip", clip.name, { renameClipTarget = null }) { newName ->
-                renameClipTarget = null
-                onRenameClip(ti, si, newName)
-            }
+            RenameDialog(
+                "Rename Clip",
+                clip.name,
+                { renameClipTarget = null },
+                onConfirm = { newName ->
+                    renameClipTarget = null
+                    onRenameClip(ti, si, newName)
+                },
+                automationPrefix = "clip.rename"
+            )
         }
     }
 
     renameSceneTarget?.let { si ->
         val scene = set.scenes.getOrNull(si)
         if (scene != null) {
-            RenameDialog("Rename Scene ${si + 1}", scene.name, { renameSceneTarget = null }) { newName ->
-                renameSceneTarget = null
-                onRenameScene(si, newName)
-            }
+            RenameDialog(
+                "Rename Scene ${si + 1}",
+                scene.name,
+                { renameSceneTarget = null },
+                onConfirm = { newName ->
+                    renameSceneTarget = null
+                    onRenameScene(si, newName)
+                },
+                automationPrefix = "scene.rename"
+            )
         }
     }
 }
@@ -707,10 +836,20 @@ private fun TempoAndMusicalDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("BPM: ${set.bpm.roundToInt()}", style = MaterialTheme.typography.labelMedium)
-                Slider(value = set.bpm, onValueChange = onBpmChange, valueRange = 40f..220f)
+                Slider(
+                    value = set.bpm,
+                    onValueChange = onBpmChange,
+                    valueRange = 40f..220f,
+                    modifier = Modifier.automationId("project.bpm")
+                )
 
                 Text("Swing: ${(set.swing * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
-                Slider(value = set.swing, onValueChange = onSwingChange, valueRange = 0f..1f)
+                Slider(
+                    value = set.swing,
+                    onValueChange = onSwingChange,
+                    valueRange = 0f..1f,
+                    modifier = Modifier.automationId("project.swing")
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -718,7 +857,11 @@ private fun TempoAndMusicalDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Metronome", style = MaterialTheme.typography.bodyLarge)
-                    Switch(checked = metronomeEnabled, onCheckedChange = { onToggleMetronome() })
+                    Switch(
+                        checked = metronomeEnabled,
+                        onCheckedChange = { onToggleMetronome() },
+                        modifier = Modifier.automationId("transport.metronome")
+                    )
                 }
 
                 Text("Launch Quantization", style = MaterialTheme.typography.labelMedium)
@@ -734,6 +877,8 @@ private fun TempoAndMusicalDialog(
                                 .background(if (sel) TrackPalette[1] else Color(0xFF2B2B31))
                                 .clickable { onQuantizationChange(q) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .automationId("launchQuantize.${q.name.lowercase()}")
+                                .automationSelected(sel)
                         ) {
                             Text(q.displayName, style = MaterialTheme.typography.labelSmall, color = if (sel) Color.Black else Color.White)
                         }
@@ -753,6 +898,8 @@ private fun TempoAndMusicalDialog(
                                 .background(if (sel) TrackPalette[1] else Color(0xFF2B2B31))
                                 .clickable { onKeyScaleChange(idx, set.scaleType) }
                                 .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .automationId("project.rootNote.$idx")
+                                .automationSelected(sel)
                         ) {
                             Text(name, style = MaterialTheme.typography.labelSmall, color = if (sel) Color.Black else Color.White)
                         }
@@ -772,6 +919,8 @@ private fun TempoAndMusicalDialog(
                                 .background(if (sel) TrackPalette[1] else Color(0xFF2B2B31))
                                 .clickable { onKeyScaleChange(set.rootNote, sc) }
                                 .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .automationId("project.scale.${sc.name.lowercase()}")
+                                .automationSelected(sel)
                         ) {
                             Text(sc.displayName, style = MaterialTheme.typography.labelSmall, color = if (sel) Color.Black else Color.White)
                         }
@@ -779,6 +928,11 @@ private fun TempoAndMusicalDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text("Done") } }
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.automationId("session.tempo.done")
+            ) { Text("Done") }
+        }
     )
 }

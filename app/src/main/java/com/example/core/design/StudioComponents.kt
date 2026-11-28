@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.core.automation.automationId
 import com.example.core.project.ClipModel
 import com.example.core.project.TrackType
 import com.example.ui.theme.LocalStudioTokens
@@ -67,6 +68,7 @@ fun StudioTopBar(
     titleColor: Color = LocalStudioTokens.current.textPrimary,
     onBack: (() -> Unit)? = null,
     backTestTag: String = "back_button",
+    backAutomationId: String? = null,
     trailingContent: @Composable (() -> Unit)? = null
 ) {
     val tokens = LocalStudioTokens.current
@@ -85,6 +87,7 @@ fun StudioTopBar(
                 modifier = Modifier
                     .size(48.dp)
                     .testTag(backTestTag)
+                    .then(if (backAutomationId != null) Modifier.automationId(backAutomationId) else Modifier)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -127,7 +130,8 @@ fun RotaryKnob(
     size: Dp = 54.dp,
     defaultValue: Float = 0.5f,
     valueFormatter: (Float) -> String = { "${(it * 100).toInt()}%" },
-    testTag: String = "knob_${label.lowercase().replace(" ", "_")}"
+    testTag: String = "knob_${label.lowercase().replace(" ", "_")}",
+    automationId: String = testTag
 ) {
     val tokens = LocalStudioTokens.current
     val haptic = LocalHapticFeedback.current
@@ -139,6 +143,7 @@ fun RotaryKnob(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .testTag(testTag)
+            .automationId(automationId)
             .pointerInput(defaultValue) {
                 detectTapGestures(
                     onDoubleTap = {
@@ -217,7 +222,8 @@ fun TransportRingButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color = Color.White,
-    testTag: String = "transport_play_button"
+    testTag: String = "transport_play_button",
+    automationId: String = if (isPlaying) "transport.stop" else "transport.play"
 ) {
     val tokens = LocalStudioTokens.current
     Box(
@@ -225,7 +231,8 @@ fun TransportRingButton(
             .size(48.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .testTag(testTag),
+            .testTag(testTag)
+            .automationId(automationId),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(38.dp)) {
