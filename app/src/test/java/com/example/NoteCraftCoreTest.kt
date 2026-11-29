@@ -33,6 +33,42 @@ class NoteCraftCoreTest {
     val tempFolder = TemporaryFolder()
 
     @Test
+    fun `empty clips do not count as captured material`() {
+        val emptyClip = ClipModel(name = "Empty", lengthBars = 1, notes = emptyList())
+        val base = DemoProjectsFactory.createEmptySet("Clip Notes Test")
+        val withEmpty = base.copy(
+            tracks = base.tracks.mapIndexed { index, track ->
+                if (index == 0) track.copy(clips = mapOf(0 to emptyClip)) else track
+            }
+        )
+        assertFalse(StudioProjectTransforms.hasAnyClipNotes(withEmpty))
+
+        val withNote = withEmpty.copy(
+            tracks = withEmpty.tracks.mapIndexed { index, track ->
+                if (index == 0) {
+                    track.copy(
+                        clips = mapOf(
+                            0 to emptyClip.copy(
+                                notes = listOf(
+                                    MidiNoteModel(
+                                        note = 36,
+                                        startBeat = 0f,
+                                        durationBeats = 0.25f,
+                                        velocity = 0.9f
+                                    )
+                                )
+                            )
+                        )
+                    )
+                } else {
+                    track
+                }
+            }
+        )
+        assertTrue(StudioProjectTransforms.hasAnyClipNotes(withNote))
+    }
+
+    @Test
     fun `musical theory generates valid scales and pad grids`() {
         for (scale in ScaleType.entries) {
             val notes = MusicalTheory.buildScaleNotes(rootPitchClass = 2, scale = scale, baseOctave = 3, count = 16)

@@ -888,7 +888,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 null
             }
-        val isFirstCapture = !overdub && existing == null && set.tracks.none { it.clips.isNotEmpty() }
+        val isFirstCapture = !overdub && !StudioProjectTransforms.hasAnyClipNotes(set)
 
         var inferredBpm: Float? = null
         val finalClip: ClipModel? = when {
