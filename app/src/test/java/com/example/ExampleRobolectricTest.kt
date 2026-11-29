@@ -157,8 +157,13 @@ class ExampleRobolectricTest {
         val created = repo.createNewSet("Studio Sketch", 126f)
         assertEquals("Studio Sketch", created.name)
         assertEquals(126f, created.bpm, 0.01f)
-        assertEquals(4, created.tracks.size)
+        assertEquals(3, created.tracks.size)
+        assertEquals(listOf("Drums", "Bass", "Synth"), created.tracks.map { it.name })
         assertEquals(TrackType.DRUM_RACK, created.tracks[0].type)
+        assertTrue(created.tracks[1].type == TrackType.SUBTRACTIVE_SYNTH ||
+            created.tracks[1].type == TrackType.MELODIC_SAMPLER)
+        assertEquals(TrackType.SUBTRACTIVE_SYNTH, created.tracks[2].type)
+        assertTrue(created.tracks.all { it.effects.size == 2 })
 
         // Reload from disk
         val reloaded = repo.loadSet(created.id)
@@ -186,9 +191,14 @@ class ExampleRobolectricTest {
 
         // Missing sample detection
         val missingSet = renamed.copy(
-            tracks = renamed.tracks.mapIndexed { idx, t ->
-                if (idx == 3) t.copy(samplerParams = t.samplerParams.copy(sampleId = "non_existent_user_sample", sampleName = "Ghost Piano")) else t
-            }
+            tracks = renamed.tracks + renamed.tracks[2].copy(
+                name = "Ghost Keys",
+                type = TrackType.MELODIC_SAMPLER,
+                samplerParams = renamed.tracks[2].samplerParams.copy(
+                    sampleId = "non_existent_user_sample",
+                    sampleName = "Ghost Piano"
+                )
+            )
         )
         val missing = repo.getMissingSamples(missingSet)
         assertEquals(1, missing.size)

@@ -97,7 +97,8 @@ class ProjectRepository(
     }
 
     suspend fun createNewSet(name: String, bpm: Float): NoteSet {
-        val set = DemoProjectsFactory.createEmptySet(name.ifBlank { "Untitled Set" }, bpm)
+        val bassSamples = StarterSetFactory.bassSampleSpecs(db.sampleDao().getAllSamplesOnce())
+        val set = StarterSetFactory.create(name, bpm, bassSamples)
         return saveSet(set)
     }
 
