@@ -92,6 +92,7 @@ class KotlinCaptureBuffer(
     private val finished = mutableListOf<CapturedPerformanceEvent>()
     private val openNotes = mutableListOf<OpenEntry>()
     private var phraseStartBeat = 0.0
+    private var phraseStartNanos = 0L
     private var lastActivityNanos = 0L
     private var active = false
     private var virtualBeatCursor = 0.0
@@ -138,6 +139,7 @@ class KotlinCaptureBuffer(
             if (!active || (finished.isEmpty() && openNotes.isEmpty())) {
                 active = true
                 phraseStartBeat = beatNow
+                phraseStartNanos = now
                 finished.clear()
                 openNotes.clear()
             }
@@ -225,6 +227,16 @@ class KotlinCaptureBuffer(
 
     fun totalCount(): Int = synchronized(lock) { finished.size + openNotes.size }
 
+    /** Seconds from the first note of the current phrase to now. */
+    fun performanceDurationSeconds(nowNanos: Long = timeNanos()): Double? = synchronized(lock) {
+        if (phraseStartNanos <= 0L) {
+            null
+        } else {
+            ((nowNanos - phraseStartNanos).coerceAtLeast(0L) / 1_000_000_000.0)
+                .takeIf { it > 0.0 }
+        }
+    }
+
     fun consumeAll(): List<CapturedPerformanceEvent> {
         synchronized(lock) {
             finalizeOpenNotes()
@@ -245,6 +257,7 @@ class KotlinCaptureBuffer(
         openNotes.clear()
         active = false
         phraseStartBeat = 0.0
+        phraseStartNanos = 0L
         lastActivityNanos = 0L
         virtualBeatCursor = 0.0
         lastClockNanos = 0L
@@ -942,10 +955,17 @@ class AudioEngineController(private val context: Context) {
         timeSigNum: Int = currentTimeSigNum,
         isDrumTrack: Boolean = false
     ): FirstCaptureResult? {
+        val durationSeconds = kotlinCaptureBuffer.performanceDurationSeconds()
         val events = consumeEvents()
         if (events.isEmpty()) return null
 
-        val tempo = TempoEstimator.estimate(events, referenceBpm)
+        val tempo = TempoEstimator.estimate(
+            events = events,
+            referenceBpm = referenceBpm,
+            durationSeconds = durationSeconds,
+            timeSigNum = timeSigNum,
+            fixedBars = fixedBars
+        )
         val beatScale = if (tempo != null && referenceBpm > 0f) {
             (tempo.bpm / referenceBpm).toDouble()
         } else {
@@ -956,7 +976,7 @@ class AudioEngineController(private val context: Context) {
             trackIndex = trackIndex,
             timeSigNum = timeSigNum,
             captureMode = captureMode,
-            fixedBars = fixedBars,
+            fixedBars = fixedBars ?: tempo?.bars,
             quantizeGridBeats = quantizeGridBeats,
             quantizeStrength = quantizeStrength,
             isDrumTrack = isDrumTrack,

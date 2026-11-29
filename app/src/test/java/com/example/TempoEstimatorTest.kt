@@ -2,6 +2,7 @@ package com.example
 
 import com.example.core.audio.CaptureProcessor
 import com.example.core.audio.CapturedPerformanceEvent
+import com.example.core.audio.KotlinCaptureBuffer
 import com.example.core.audio.TempoEstimator
 import com.example.core.common.CaptureMode
 import org.junit.Assert.assertEquals
@@ -81,9 +82,81 @@ class TempoEstimatorTest {
     }
 
     @Test
+    fun `first capture duration makes a one-bar loop at 100 bpm`() {
+        val estimate = TempoEstimator.estimate(
+            events = events((0 until 4).map { it * 1.2 }),
+            referenceBpm = 120f,
+            durationSeconds = 2.4,
+            timeSigNum = 4
+        )
+
+        assertNotNull(estimate)
+        assertEquals(100f, estimate!!.bpm, 1f)
+        assertEquals(1, estimate.bars)
+    }
+
+    @Test
+    fun `first capture duration makes a two-bar loop at 100 bpm`() {
+        val estimate = TempoEstimator.estimate(
+            events = events((0 until 8).map { it * 1.2 }),
+            referenceBpm = 120f,
+            durationSeconds = 4.8,
+            timeSigNum = 4
+        )
+
+        assertNotNull(estimate)
+        assertEquals(100f, estimate!!.bpm, 1f)
+        assertEquals(2, estimate.bars)
+    }
+
+    @Test
+    fun `capture duration resolves a short uneven drum pattern`() {
+        // The first four hits from the emulator smoke test, with Capture tapped at 2.5 s.
+        val estimate = TempoEstimator.estimate(
+            events = events(listOf(0.0, 1.4507, 3.76, 4.672)),
+            referenceBpm = 120f,
+            durationSeconds = 2.5,
+            timeSigNum = 4
+        )
+
+        assertNotNull(estimate)
+        assertEquals(96f, estimate!!.bpm, 2f)
+        assertEquals(1, estimate.bars)
+    }
+
+    @Test
+    fun `fixed-length capture keeps its bar count`() {
+        val estimate = TempoEstimator.estimate(
+            events = events((0 until 8).map { it * 1.2 }),
+            referenceBpm = 120f,
+            durationSeconds = 4.8,
+            timeSigNum = 4,
+            fixedBars = 2
+        )
+
+        assertNotNull(estimate)
+        assertEquals(100f, estimate!!.bpm, 1f)
+        assertEquals(2, estimate.bars)
+    }
+
+    @Test
+    fun `short duration raises the bar count to keep a musical tempo`() {
+        val estimate = TempoEstimator.estimate(
+            events = events(listOf(0.0, 2.4, 4.8, 7.2)),
+            referenceBpm = 120f,
+            durationSeconds = 4.8,
+            timeSigNum = 4
+        )
+
+        assertNotNull(estimate)
+        assertEquals(100f, estimate!!.bpm, 1f)
+        assertEquals(2, estimate.bars)
+    }
+
+    @Test
     fun `too few onsets are rejected`() {
         val estimate = TempoEstimator.estimate(
-            events(listOf(0.0, 1.2, 2.4, 3.6)),
+            events(listOf(0.0, 1.2, 2.4)),
             referenceBpm = 120f
         )
 
@@ -116,6 +189,19 @@ class TempoEstimatorTest {
         assertEquals(1f, clip.notes[1].startBeat, 0.001f)
         assertEquals(2f, clip.notes[2].startBeat, 0.001f)
         assertEquals(3f, clip.notes[3].startBeat, 0.001f)
+    }
+
+    @Test
+    fun `capture duration runs from the first note to the capture tap`() {
+        var now = 1_000_000_000L
+        val buffer = KotlinCaptureBuffer { now }
+
+        buffer.noteOn(0, 36, 0.8f)
+        now += 2_500_000_000L
+
+        assertEquals(2.5, buffer.performanceDurationSeconds()!!, 0.01)
+        buffer.clear()
+        assertNull(buffer.performanceDurationSeconds())
     }
 
     private fun events(offsets: List<Double>, playing: Boolean = false) =
