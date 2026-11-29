@@ -7,31 +7,39 @@ data class TempoEstimate(
     val bpm: Float,
     val confidence: Float,
     val onsetCount: Int,
-    val referenceBpm: Float
+    val referenceBpm: Float,
+    val bars: Int? = null
 )
 
 /**
  * Estimates a first-capture tempo from note onsets recorded while the transport was stopped.
  *
- * Capture beat offsets advance at the Set's reference tempo, so converting them back to seconds
- * lets us estimate the performer's tempo independently. The estimate is deliberately conservative:
- * sparse or uneven performances return null and the Set keeps its current tempo.
+ * When the capture duration is available, the duration from the first note to the Capture tap
+ * defines the loop: it is treated as 1, 2, or 4 bars and the BPM follows from that length.
+ * Without a duration, the estimator falls back to clustering inter-onset intervals.
  */
 object TempoEstimator {
 
-    const val MIN_ONSETS = 6
+    const val MIN_ONSETS = 4
     const val MIN_CONFIDENCE = 0.5f
+    const val MIN_DURATION_CONFIDENCE = 0.25f
     private const val MIN_CLUSTER_SIZE = 3
     private const val CLUSTER_TOLERANCE = 0.15
     private const val MIN_BPM = 40.0
     private const val MAX_BPM = 240.0
     private const val FOLD_MIN_BPM = 60.0
     private const val FOLD_MAX_BPM = 180.0
+    private const val MIN_DURATION_SECONDS = 0.5
+    private const val MIN_BAR_BPM = 60.0
     private const val ONSET_ROUNDING = 100.0
+    private const val GRID_TOLERANCE_BEATS = 0.25
 
     fun estimate(
         events: List<CapturedPerformanceEvent>,
-        referenceBpm: Float
+        referenceBpm: Float,
+        durationSeconds: Double? = null,
+        timeSigNum: Int = 4,
+        fixedBars: Int? = null
     ): TempoEstimate? {
         if (referenceBpm !in MIN_BPM.toFloat()..MAX_BPM.toFloat()) return null
         if (events.isEmpty()) return null
@@ -44,6 +52,70 @@ object TempoEstimator {
             .sorted()
         if (onsets.size < MIN_ONSETS) return null
 
+        if (durationSeconds != null && durationSeconds >= MIN_DURATION_SECONDS) {
+            estimateFromDuration(
+                onsets = onsets,
+                referenceBpm = referenceBpm,
+                durationSeconds = durationSeconds,
+                timeSigNum = timeSigNum,
+                fixedBars = fixedBars
+            )?.let { return it }
+        }
+
+        return estimateFromIntervals(onsets, referenceBpm)
+    }
+
+    /**
+     * Treats the whole first-note → Capture duration as 1, 2, or 4 bars. The smallest bar count
+     * that keeps the tempo at or above [MIN_BAR_BPM] wins; fixed-length capture uses its bars.
+     */
+    private fun estimateFromDuration(
+        onsets: List<Double>,
+        referenceBpm: Float,
+        durationSeconds: Double,
+        timeSigNum: Int,
+        fixedBars: Int?
+    ): TempoEstimate? {
+        val ts = timeSigNum.coerceIn(1, 12)
+        val bars = fixedBars?.coerceIn(1, 16) ?: chooseBars(durationSeconds, ts)
+        val rawBpm = bars * ts * 60.0 / durationSeconds
+        val bpm = rawBpm.coerceIn(MIN_BPM, MAX_BPM)
+
+        val onsetsSeconds = onsets.map { it * 60.0 / referenceBpm.toDouble() }
+        val confidence = gridScore(onsetsSeconds, bpm)
+        if (confidence < MIN_DURATION_CONFIDENCE) return null
+
+        return TempoEstimate(
+            bpm = (bpm * 10.0).roundToInt() / 10f,
+            confidence = confidence.toFloat(),
+            onsetCount = onsets.size,
+            referenceBpm = referenceBpm,
+            bars = bars
+        )
+    }
+
+    private fun chooseBars(durationSeconds: Double, timeSigNum: Int): Int {
+        var bars = 1
+        while (bars < 16 && bars * timeSigNum * 60.0 / durationSeconds < MIN_BAR_BPM) {
+            bars *= 2
+        }
+        return bars
+    }
+
+    private fun gridScore(onsetsSeconds: List<Double>, bpm: Double): Double {
+        val beatPeriod = 60.0 / bpm
+        return onsetsSeconds.map { seconds ->
+            val beats = seconds / beatPeriod
+            val phase = beats % 1.0
+            val error = minOf(phase, 1.0 - phase)
+            (1.0 - error / GRID_TOLERANCE_BEATS).coerceIn(0.0, 1.0)
+        }.average()
+    }
+
+    private fun estimateFromIntervals(
+        onsets: List<Double>,
+        referenceBpm: Float
+    ): TempoEstimate? {
         val iois = onsets
             .zipWithNext { a, b -> b - a }
             .filter { it > 0.01 }
@@ -79,7 +151,8 @@ object TempoEstimator {
             bpm = (bpm * 10.0).roundToInt() / 10f,
             confidence = confidence,
             onsetCount = onsets.size,
-            referenceBpm = referenceBpm
+            referenceBpm = referenceBpm,
+            bars = null
         )
     }
 }
