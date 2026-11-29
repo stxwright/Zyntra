@@ -13,25 +13,53 @@ import kotlin.random.Random
 class StarterSetTest {
 
     private val bassSamples = listOf(
-        StarterSetFactory.BassSampleSpec("builtin_bass_reese", "FM Reese Bass", 26),
-        StarterSetFactory.BassSampleSpec("builtin_bass_acid", "Acid Pluck Bass", 27),
-        StarterSetFactory.BassSampleSpec("builtin_bass_sub_clean", "Clean Sub C2", 57),
-        StarterSetFactory.BassSampleSpec("builtin_bass_ukg", "UKG Organ Bass", 58)
+        StarterSetFactory.SampleSpec("builtin_bass_reese", "FM Reese Bass", 26),
+        StarterSetFactory.SampleSpec("builtin_bass_acid", "Acid Pluck Bass", 27),
+        StarterSetFactory.SampleSpec("builtin_bass_sub_clean", "Clean Sub C2", 57),
+        StarterSetFactory.SampleSpec("builtin_bass_ukg", "UKG Organ Bass", 58)
+    )
+
+    private val melodicSamples = listOf(
+        StarterSetFactory.SampleSpec("builtin_rhodes", "Electric Keys", 16),
+        StarterSetFactory.SampleSpec("builtin_pluck", "Acoustic Pluck", 18)
     )
 
     @Test
-    fun `new starter set has three tracks and two effects each`() {
-        val set = StarterSetFactory.create("Starter", 120f, bassSamples, Random(0))
+    fun `new starter set has three randomized tracks and two effects each`() {
+        val set = StarterSetFactory.create(
+            name = "Starter",
+            bpm = 120f,
+            bassSamples = bassSamples,
+            melodicSamples = melodicSamples,
+            random = Random(0)
+        )
 
         assertEquals(3, set.tracks.size)
         assertEquals(listOf("Drums", "Bass", "Synth"), set.tracks.map { it.name })
         assertEquals(TrackType.DRUM_RACK, set.tracks[0].type)
         assertTrue(
-            set.tracks[1].presetName in
-                listOf("Sub Bass", "FM Reese Bass", "Acid Pluck Bass", "Clean Sub C2", "UKG Organ Bass")
+            set.tracks[0].presetName in
+                StarterSetFactory.drumKitCandidates().map { it.name }
         )
-        assertEquals(TrackType.SUBTRACTIVE_SYNTH, set.tracks[2].type)
+        assertTrue(
+            set.tracks[1].presetName in
+                StarterSetFactory.bassCandidates(bassSamples).map { it.presetName }
+        )
+        assertTrue(
+            set.tracks[2].presetName in
+                StarterSetFactory.melodicCandidates(melodicSamples).map { it.presetName }
+        )
         assertTrue(set.tracks.all { it.effects.size == 2 })
+    }
+
+    @Test
+    fun `drum slot draws from all factory kits`() {
+        val kits = StarterSetFactory.drumKitCandidates()
+
+        assertTrue(kits.size >= 8)
+        assertTrue(kits.any { it.name == "909 Core Kit" })
+        assertTrue(kits.any { it.name == "House Kit" })
+        assertTrue(kits.any { it.name == "Lo-Fi Kit" })
     }
 
     @Test
@@ -50,6 +78,27 @@ class StarterSetTest {
     }
 
     @Test
+    fun `melodic candidates exclude basses and include Keys and Synth samples`() {
+        val samples = listOf(
+            sample("builtin_rhodes", "Electric Keys", "Keys & Synth", 16),
+            sample("builtin_bass_reese", "FM Reese Bass", "Bass", 26),
+            sample("builtin_drum_0", "Kick", "Drums", 0)
+        )
+        val candidates = StarterSetFactory.melodicCandidates(
+            StarterSetFactory.melodicSampleSpecs(samples)
+        )
+
+        assertEquals(11, candidates.count { it.trackType == TrackType.SUBTRACTIVE_SYNTH })
+        assertTrue(candidates.none { it.presetName.contains("bass", ignoreCase = true) })
+        assertTrue(
+            candidates.any {
+                it.samplerParams?.sampleId == "builtin_rhodes" && it.samplerParams.rootNote == 60
+            }
+        )
+        assertTrue(candidates.none { it.samplerParams?.sampleId == "builtin_bass_reese" })
+    }
+
+    @Test
     fun `bass synth rule matches any preset whose name contains bass`() {
         val presets = listOf(
             DemoProjectsFactory.SynthPresetSpec("Sub Bass", SynthParamsModel()),
@@ -61,6 +110,10 @@ class StarterSetTest {
         assertEquals(
             listOf("Sub Bass", "BASS Pluck"),
             StarterSetFactory.bassSynthPresets(presets).map { it.name }
+        )
+        assertEquals(
+            listOf("FM Reese", "Warm Pad"),
+            StarterSetFactory.melodicSynthPresets(presets).map { it.name }
         )
     }
 

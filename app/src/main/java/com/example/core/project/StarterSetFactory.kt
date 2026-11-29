@@ -12,17 +12,22 @@ import kotlin.random.Random
  */
 object StarterSetFactory {
 
-    data class BassSampleSpec(
+    data class SampleSpec(
         val id: String,
         val name: String,
         val slotIndex: Int
     )
 
-    data class BassCandidate(
+    data class InstrumentCandidate(
         val presetName: String,
         val trackType: TrackType,
         val synthParams: SynthParamsModel? = null,
         val samplerParams: SamplerParamsModel? = null
+    )
+
+    data class DrumKitCandidate(
+        val name: String,
+        val pads: List<DrumPadModel>
     )
 
     /**
@@ -35,93 +40,173 @@ object StarterSetFactory {
         presets.filter { it.name.contains("bass", ignoreCase = true) }
 
     /**
+     * Rule for melodic synth presets: everything that is not a bass preset.
+     */
+    fun melodicSynthPresets(
+        presets: List<DemoProjectsFactory.SynthPresetSpec> = DemoProjectsFactory.synthPresets()
+    ): List<DemoProjectsFactory.SynthPresetSpec> =
+        presets.filterNot { it.name.contains("bass", ignoreCase = true) }
+
+    fun drumKitCandidates(): List<DrumKitCandidate> =
+        DemoProjectsFactory.drumKitPresets().map { (name, pads) ->
+            DrumKitCandidate(name, pads)
+        }
+
+    /**
      * Rule for sample basses: any sample categorized "Bass".
      * Sorted by slot so seeded selection is stable across database ordering.
      */
-    fun bassSampleSpecs(samples: List<SampleEntity>): List<BassSampleSpec> =
-        samples
-            .filter { it.category == "Bass" }
-            .sortedBy { it.slotIndex }
-            .map { BassSampleSpec(it.id, it.name, it.slotIndex) }
+    fun bassSampleSpecs(samples: List<SampleEntity>): List<SampleSpec> =
+        sampleSpecs(samples, "Bass")
 
-    fun bassCandidates(bassSamples: List<BassSampleSpec>): List<BassCandidate> {
-        val synthCandidates = bassSynthPresets().map { preset ->
-            BassCandidate(
-                presetName = preset.name,
-                trackType = TrackType.SUBTRACTIVE_SYNTH,
-                synthParams = preset.params
+    /**
+     * Rule for melodic samples: any sample categorized "Keys & Synth".
+     */
+    fun melodicSampleSpecs(samples: List<SampleEntity>): List<SampleSpec> =
+        sampleSpecs(samples, "Keys & Synth")
+
+    fun bassCandidates(bassSamples: List<SampleSpec>): List<InstrumentCandidate> =
+        synthCandidates(bassSynthPresets()) +
+            sampleCandidates(
+                samples = bassSamples,
+                rootNote = 36, // Built-in bass samples are generated at C2.
+                attack = 0.005f,
+                decay = 0.35f,
+                sustain = 0.75f,
+                release = 0.2f,
+                cutoff = 0.62f
             )
-        }
-        val sampleCandidates = bassSamples.map { sample ->
-            BassCandidate(
-                presetName = sample.name,
-                trackType = TrackType.MELODIC_SAMPLER,
-                samplerParams = SamplerParamsModel(
-                    sampleId = sample.id,
-                    sampleName = sample.name,
-                    sampleSlot = sample.slotIndex,
-                    // Built-in bass samples are generated at C2; the model defaults to C4.
-                    rootNote = 36,
-                    attack = 0.005f,
-                    decay = 0.35f,
-                    sustain = 0.75f,
-                    release = 0.2f,
-                    cutoff = 0.62f,
-                    gain = 0.9f
-                )
+
+    fun melodicCandidates(melodicSamples: List<SampleSpec>): List<InstrumentCandidate> =
+        synthCandidates(melodicSynthPresets()) +
+            sampleCandidates(
+                samples = melodicSamples,
+                rootNote = 60, // Built-in melodic samples are generated at C4.
+                attack = 0.01f,
+                decay = 0.45f,
+                sustain = 0.85f,
+                release = 0.3f,
+                cutoff = 0.85f
             )
-        }
-        return synthCandidates + sampleCandidates
-    }
 
     fun create(
         name: String,
         bpm: Float = 120f,
-        bassSamples: List<BassSampleSpec> = emptyList(),
+        bassSamples: List<SampleSpec> = emptyList(),
+        melodicSamples: List<SampleSpec> = emptyList(),
         random: Random = Random.Default
     ): NoteSet {
-        val candidates = bassCandidates(bassSamples)
-        val bass = if (candidates.isEmpty()) {
-            fallbackBassCandidate()
-        } else {
-            candidates[random.nextInt(candidates.size)]
-        }
+        val drumKit = pick(
+            candidates = drumKitCandidates(),
+            fallback = DrumKitCandidate("909 Core Kit", DemoProjectsFactory.defaultDrumPads(0)),
+            random = random
+        )
+        val bass = pick(bassCandidates(bassSamples), fallbackBassCandidate(), random)
+        val melodic = pick(melodicCandidates(melodicSamples), fallbackMelodicCandidate(), random)
+
         return NoteSet(
             name = name.ifBlank { "Untitled Set" },
             bpm = bpm,
             rootNote = 0,
             scaleType = ScaleType.NATURAL_MINOR,
             tracks = listOf(
-                drumTrack(),
+                drumTrack(drumKit),
                 bassTrack(bass),
-                melodicTrack()
+                melodicTrack(melodic)
             )
         )
     }
 
-    private fun fallbackBassCandidate(): BassCandidate {
-        val fallback = DemoProjectsFactory.synthPresets().firstOrNull()
-        return if (fallback != null) {
-            BassCandidate(
-                presetName = fallback.name,
+    private fun sampleSpecs(samples: List<SampleEntity>, category: String): List<SampleSpec> =
+        samples
+            .filter { it.category == category }
+            .sortedBy { it.slotIndex }
+            .map { SampleSpec(it.id, it.name, it.slotIndex) }
+
+    private fun synthCandidates(
+        presets: List<DemoProjectsFactory.SynthPresetSpec>
+    ): List<InstrumentCandidate> =
+        presets.map { preset ->
+            InstrumentCandidate(
+                presetName = preset.name,
                 trackType = TrackType.SUBTRACTIVE_SYNTH,
-                synthParams = fallback.params
+                synthParams = preset.params
+            )
+        }
+
+    private fun sampleCandidates(
+        samples: List<SampleSpec>,
+        rootNote: Int,
+        attack: Float,
+        decay: Float,
+        sustain: Float,
+        release: Float,
+        cutoff: Float
+    ): List<InstrumentCandidate> =
+        samples.map { sample ->
+            InstrumentCandidate(
+                presetName = sample.name,
+                trackType = TrackType.MELODIC_SAMPLER,
+                samplerParams = SamplerParamsModel(
+                    sampleId = sample.id,
+                    sampleName = sample.name,
+                    sampleSlot = sample.slotIndex,
+                    rootNote = rootNote,
+                    attack = attack,
+                    decay = decay,
+                    sustain = sustain,
+                    release = release,
+                    cutoff = cutoff,
+                    gain = 0.9f
+                )
+            )
+        }
+
+    private fun <T> pick(candidates: List<T>, fallback: T, random: Random): T =
+        if (candidates.isEmpty()) fallback else candidates[random.nextInt(candidates.size)]
+
+    private fun fallbackBassCandidate(): InstrumentCandidate {
+        val preset = bassSynthPresets().firstOrNull()
+            ?: DemoProjectsFactory.synthPresets().firstOrNull()
+        return if (preset != null) {
+            InstrumentCandidate(
+                presetName = preset.name,
+                trackType = TrackType.SUBTRACTIVE_SYNTH,
+                synthParams = preset.params
             )
         } else {
-            BassCandidate(
-                presetName = "Bass",
+            InstrumentCandidate(
+                presetName = "Sub Bass",
                 trackType = TrackType.SUBTRACTIVE_SYNTH,
                 synthParams = SynthParamsModel()
             )
         }
     }
 
-    private fun drumTrack(): TrackModel = TrackModel(
+    private fun fallbackMelodicCandidate(): InstrumentCandidate {
+        val preset = melodicSynthPresets().firstOrNull()
+            ?: DemoProjectsFactory.synthPresets().firstOrNull()
+        return if (preset != null) {
+            InstrumentCandidate(
+                presetName = preset.name,
+                trackType = TrackType.SUBTRACTIVE_SYNTH,
+                synthParams = preset.params
+            )
+        } else {
+            InstrumentCandidate(
+                presetName = "Analog Poly",
+                trackType = TrackType.SUBTRACTIVE_SYNTH,
+                synthParams = SynthParamsModel()
+            )
+        }
+    }
+
+    private fun drumTrack(kit: DrumKitCandidate): TrackModel = TrackModel(
         name = "Drums",
         colorIndex = 0,
         type = TrackType.DRUM_RACK,
-        presetName = "909 Core Kit",
-        drumPads = DemoProjectsFactory.defaultDrumPads(0),
+        presetName = kit.name,
+        drumPads = kit.pads,
         effects = listOf(
             EffectModel(
                 type = EffectType.SATURATION,
@@ -138,7 +223,7 @@ object StarterSetFactory {
         )
     )
 
-    private fun bassTrack(bass: BassCandidate): TrackModel = TrackModel(
+    private fun bassTrack(bass: InstrumentCandidate): TrackModel = TrackModel(
         name = "Bass",
         colorIndex = 2,
         type = bass.trackType,
@@ -161,12 +246,13 @@ object StarterSetFactory {
         )
     )
 
-    private fun melodicTrack(): TrackModel = TrackModel(
+    private fun melodicTrack(melodic: InstrumentCandidate): TrackModel = TrackModel(
         name = "Synth",
         colorIndex = 1,
-        type = TrackType.SUBTRACTIVE_SYNTH,
-        presetName = "Analog Poly",
-        synthParams = synthParamsByName("Analog Poly"),
+        type = melodic.trackType,
+        presetName = melodic.presetName,
+        synthParams = melodic.synthParams ?: SynthParamsModel(),
+        samplerParams = melodic.samplerParams ?: SamplerParamsModel(),
         effects = listOf(
             EffectModel(
                 type = EffectType.CHORUS,
@@ -182,10 +268,4 @@ object StarterSetFactory {
             )
         )
     )
-
-    private fun synthParamsByName(name: String): SynthParamsModel =
-        DemoProjectsFactory.synthPresets()
-            .firstOrNull { it.name == name }
-            ?.params
-            ?: SynthParamsModel()
 }

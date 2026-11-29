@@ -26,7 +26,7 @@ class StarterSetUiTest {
 
     @Test
     fun `session view renders the three starter tracks`() {
-        val set = StarterSetFactory.create("Three Track", 120f, emptyList(), Random(0))
+        val set = StarterSetFactory.create("Three Track", 120f, emptyList(), emptyList(), Random(0))
 
         composeRule.setContent {
             NoteCraftTheme {
