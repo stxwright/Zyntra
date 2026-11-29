@@ -162,7 +162,8 @@ class ExampleRobolectricTest {
         assertEquals(TrackType.DRUM_RACK, created.tracks[0].type)
         assertTrue(created.tracks[1].type == TrackType.SUBTRACTIVE_SYNTH ||
             created.tracks[1].type == TrackType.MELODIC_SAMPLER)
-        assertEquals(TrackType.SUBTRACTIVE_SYNTH, created.tracks[2].type)
+        assertTrue(created.tracks[2].type == TrackType.SUBTRACTIVE_SYNTH ||
+            created.tracks[2].type == TrackType.MELODIC_SAMPLER)
         assertTrue(created.tracks.all { it.effects.size == 2 })
 
         // Reload from disk

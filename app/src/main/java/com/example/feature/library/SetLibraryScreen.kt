@@ -39,12 +39,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,7 +71,7 @@ fun SetLibraryScreen(
     isPlaying: Boolean,
     showOnboarding: Boolean,
     onOpenSet: (String) -> Unit,
-    onCreateSet: (String, Float) -> Unit,
+    onCreateSet: (String) -> Unit,
     onRenameSet: (String, String) -> Unit,
     onDuplicateSet: (String) -> Unit,
     onDeleteSet: (String) -> Unit,
@@ -266,9 +264,9 @@ fun SetLibraryScreen(
     if (showNewDialog) {
         NewSetDialog(
             onDismiss = { showNewDialog = false },
-            onCreate = { name, bpm ->
+            onCreate = { name ->
                 showNewDialog = false
-                onCreateSet(name, bpm)
+                onCreateSet(name)
             }
         )
     }
@@ -380,10 +378,9 @@ private fun SetProjectRow(
 @Composable
 private fun NewSetDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, Float) -> Unit
+    onCreate: (String) -> Unit
 ) {
     var name by remember { mutableStateOf("New Studio Set") }
-    var bpm by remember { mutableFloatStateOf(120f) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -397,14 +394,11 @@ private fun NewSetDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("new_set_name_input")
                 )
-                Spacer(Modifier.height(12.dp))
-                Text("Tempo: ${bpm.roundToInt()} BPM", style = MaterialTheme.typography.labelMedium)
-                Slider(value = bpm, onValueChange = { bpm = it }, valueRange = 60f..180f)
             }
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(name, bpm.roundToInt().toFloat()) },
+                onClick = { onCreate(name) },
                 modifier = Modifier.testTag("confirm_new_set_button")
             ) { Text("Create") }
         },

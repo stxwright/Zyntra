@@ -1,13 +1,19 @@
 package com.example
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import android.net.Uri
 import com.example.core.audio.TransportTelemetryState
 import com.example.core.common.GlobalQuantization
 import com.example.core.common.ScaleType
 import com.example.core.project.StarterSetFactory
 import com.example.core.project.TrackType
+import com.example.feature.library.SetLibraryScreen
 import com.example.feature.session.SessionViewScreen
 import com.example.ui.theme.NoteCraftTheme
 import org.junit.Rule
@@ -89,5 +95,37 @@ class StarterSetUiTest {
         composeRule.onNodeWithTag("track_header_1").assertIsDisplayed()
         composeRule.onNodeWithTag("track_header_2").assertIsDisplayed()
         composeRule.onNodeWithTag("track_header_3").assertDoesNotExist()
+    }
+
+    @Test
+    fun `new set dialog has no tempo control`() {
+        composeRule.setContent {
+            NoteCraftTheme {
+                SetLibraryScreen(
+                    projects = emptyList(),
+                    autosaveRecovery = null,
+                    previewingSetId = null,
+                    isPlaying = false,
+                    showOnboarding = false,
+                    onOpenSet = { _: String -> },
+                    onCreateSet = { _: String -> },
+                    onRenameSet = { _, _ -> },
+                    onDuplicateSet = { _: String -> },
+                    onDeleteSet = { _: String -> },
+                    onPreviewSet = { _: String -> },
+                    onImportSet = { _: Uri -> },
+                    onExportSet = { _, _ -> },
+                    onRecoverAutosave = {},
+                    onDismissAutosave = {},
+                    onOpenSettings = {},
+                    onDismissOnboarding = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("new_set_button").performClick()
+        composeRule.onNodeWithText("Create New Set").assertIsDisplayed()
+        composeRule.onNodeWithTag("new_set_name_input").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Tempo:", substring = true).assertCountEquals(0)
     }
 }

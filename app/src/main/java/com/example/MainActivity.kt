@@ -220,8 +220,8 @@ fun NoteCraftApp(vm: StudioViewModel) {
                         onOpenSet = { id ->
                             vm.openSet(id) { navController.navigate(NoteCraftRoute.Session) { launchSingleTop = true } }
                         },
-                        onCreateSet = { name, bpm ->
-                            vm.createNewSet(name, bpm) { navController.navigate(NoteCraftRoute.Session) { launchSingleTop = true } }
+                        onCreateSet = { name ->
+                            vm.createNewSet(name) { navController.navigate(NoteCraftRoute.Session) { launchSingleTop = true } }
                         },
                         onRenameSet = vm::renameSet,
                         onDuplicateSet = vm::duplicateSet,

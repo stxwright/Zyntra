@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import kotlin.math.roundToInt
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NoteCraftApplication
@@ -206,7 +207,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // ---------------- Set Library Actions ----------------
-    fun createNewSet(name: String, bpm: Float, onOpened: () -> Unit = {}) {
+    fun createNewSet(name: String, bpm: Float = StarterSetFactory.DEFAULT_BPM, onOpened: () -> Unit = {}) {
         audioController.stopAndResetProjectTransport()
         viewModelScope.launch {
             val created = projectRepo.createNewSet(name, bpm)
@@ -875,14 +876,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun capturePerformance(fixedBars: Int? = null, overdub: Boolean = false) {
         val trackIdx = _selectedTrackIndex.value
         val sceneIdx = _selectedSceneIndex.value
-        val track = _currentSet.value.tracks.getOrNull(trackIdx) ?: return
+        val set = _currentSet.value
+        val track = set.tracks.getOrNull(trackIdx) ?: return
         val isDrum = track.type == TrackType.DRUM_RACK
-        val tsNum = _currentSet.value.timeSigNum.coerceIn(1, 12)
+        val tsNum = set.timeSigNum.coerceIn(1, 12)
         val curSettings = settings.value
         val existing = track.clips[sceneIdx]
+        val resolvedFixedBars = fixedBars
+            ?: if (curSettings.captureMode == com.example.core.common.CaptureMode.FIXED_LENGTH) {
+                curSettings.fixedCaptureBars
+            } else {
+                null
+            }
+        val isFirstCapture = !overdub && existing == null && set.tracks.none { it.clips.isNotEmpty() }
 
-        val finalClip = if (overdub && existing != null) {
-            audioController.overdubRecentPerformanceIntoClip(
+        var inferredBpm: Float? = null
+        val finalClip: ClipModel? = when {
+            overdub && existing != null -> audioController.overdubRecentPerformanceIntoClip(
                 existing = existing,
                 trackIndex = trackIdx,
                 quantizeGridBeats = 0.0,
@@ -890,30 +900,51 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 timeSigNum = tsNum,
                 isDrumTrack = isDrum
             )
-        } else {
-            val captured = audioController.captureRecentPerformanceToClip(
-                trackIndex = trackIdx,
-                quantizeGridBeats = 0.0,
-                quantizeStrength = 0f,
-                fixedBars = fixedBars ?: if (curSettings.captureMode == com.example.core.common.CaptureMode.FIXED_LENGTH) curSettings.fixedCaptureBars else null,
-                captureMode = curSettings.captureMode,
-                timeSigNum = tsNum,
-                isDrumTrack = isDrum
-            )
-            if (captured != null) {
-                if (existing != null) {
-                    val targetBars = maxOf(existing.lengthBars, captured.lengthBars).coerceIn(1, 16)
-                    val merged = (existing.notes + captured.notes)
-                        .sortedWith(compareBy({ it.startBeat }, { it.note }))
-                    existing.copy(
-                        lengthBars = targetBars,
-                        loopEndBeats = (targetBars * tsNum).toFloat(),
-                        notes = merged
-                    )
+
+            isFirstCapture -> {
+                val result = audioController.captureFirstPerformanceToClip(
+                    trackIndex = trackIdx,
+                    referenceBpm = set.bpm,
+                    quantizeGridBeats = 0.0,
+                    quantizeStrength = 0f,
+                    fixedBars = resolvedFixedBars,
+                    captureMode = curSettings.captureMode,
+                    timeSigNum = tsNum,
+                    isDrumTrack = isDrum
+                )
+                if (result != null) {
+                    inferredBpm = result.tempo?.bpm
+                    result.clip.copy(name = "${track.name} Cap", colorIndex = track.colorIndex)
                 } else {
-                    captured.copy(name = "${track.name} Cap", colorIndex = track.colorIndex)
+                    null
                 }
-            } else null
+            }
+
+            else -> {
+                val captured = audioController.captureRecentPerformanceToClip(
+                    trackIndex = trackIdx,
+                    quantizeGridBeats = 0.0,
+                    quantizeStrength = 0f,
+                    fixedBars = resolvedFixedBars,
+                    captureMode = curSettings.captureMode,
+                    timeSigNum = tsNum,
+                    isDrumTrack = isDrum
+                )
+                if (captured != null) {
+                    if (existing != null) {
+                        val targetBars = maxOf(existing.lengthBars, captured.lengthBars).coerceIn(1, 16)
+                        val merged = (existing.notes + captured.notes)
+                            .sortedWith(compareBy({ it.startBeat }, { it.note }))
+                        existing.copy(
+                            lengthBars = targetBars,
+                            loopEndBeats = (targetBars * tsNum).toFloat(),
+                            notes = merged
+                        )
+                    } else {
+                        captured.copy(name = "${track.name} Cap", colorIndex = track.colorIndex)
+                    }
+                } else null
+            }
         }
 
         if (finalClip == null) {
@@ -921,17 +952,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
 
-        mutateSet { set ->
-            set.copy(tracks = set.tracks.mapIndexed { i, t ->
-                if (i == trackIdx) t.copy(clips = t.clips + (sceneIdx to finalClip)) else t
-            })
+        val targetBpm = inferredBpm ?: set.bpm
+        mutateSet { current ->
+            current.copy(
+                bpm = targetBpm,
+                tracks = current.tracks.mapIndexed { i, t ->
+                    if (i == trackIdx) t.copy(clips = t.clips + (sceneIdx to finalClip)) else t
+                }
+            )
+        }
+        if (inferredBpm != null) {
+            audioController.setBpm(inferredBpm)
         }
         audioController.syncClip(trackIdx, sceneIdx, finalClip, isDrum, tsNum)
         audioController.launchClip(trackIdx, sceneIdx, true)
-        _statusMessage.value = if (overdub && existing != null) {
-            "Overdubbed · ${finalClip.notes.size} notes"
-        } else {
-            "Captured ${finalClip.notes.size} notes · ${finalClip.lengthBars}B"
+        _statusMessage.value = when {
+            inferredBpm != null ->
+                "Captured ${finalClip.notes.size} notes · ${inferredBpm.roundToInt()} BPM · ${finalClip.lengthBars}B"
+            isFirstCapture ->
+                "Captured ${finalClip.notes.size} notes · kept ${targetBpm.roundToInt()} BPM · ${finalClip.lengthBars}B"
+            overdub && existing != null ->
+                "Overdubbed · ${finalClip.notes.size} notes"
+            else ->
+                "Captured ${finalClip.notes.size} notes · ${finalClip.lengthBars}B"
         }
     }
 

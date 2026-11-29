@@ -12,6 +12,8 @@ import kotlin.random.Random
  */
 object StarterSetFactory {
 
+    const val DEFAULT_BPM = 120f
+
     data class SampleSpec(
         val id: String,
         val name: String,
@@ -91,7 +93,7 @@ object StarterSetFactory {
 
     fun create(
         name: String,
-        bpm: Float = 120f,
+        bpm: Float = DEFAULT_BPM,
         bassSamples: List<SampleSpec> = emptyList(),
         melodicSamples: List<SampleSpec> = emptyList(),
         random: Random = Random.Default

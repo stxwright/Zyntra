@@ -96,7 +96,7 @@ class ProjectRepository(
         serializer.loadFromFile(file)
     }
 
-    suspend fun createNewSet(name: String, bpm: Float): NoteSet {
+    suspend fun createNewSet(name: String, bpm: Float = StarterSetFactory.DEFAULT_BPM): NoteSet {
         val samples = db.sampleDao().getAllSamplesOnce()
         val set = StarterSetFactory.create(
             name = name,

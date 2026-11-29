@@ -66,6 +66,11 @@ data class CapturedPerformanceEvent(
     val transportBeatAtOn: Double = -1.0
 )
 
+data class FirstCaptureResult(
+    val clip: ClipModel,
+    val tempo: TempoEstimate?
+)
+
 /**
  * Pure Kotlin monotonic capture buffer that backs Capture whenever the native audio
  * thread is unavailable (e.g. JVM unit tests / headless mode) and mirrors capture
@@ -259,7 +264,8 @@ object CaptureProcessor {
         fixedBars: Int? = null,
         quantizeGridBeats: Double = 0.0,
         quantizeStrength: Float = 0.0f,
-        isDrumTrack: Boolean = false
+        isDrumTrack: Boolean = false,
+        beatScale: Double = 1.0
     ): ClipModel? {
         val tsNum = timeSigNum.coerceIn(1, 12)
         val filtered = events.filter { it.trackIndex == trackIndex }
@@ -301,17 +307,29 @@ object CaptureProcessor {
             )
         }
 
+        val safeScale = beatScale.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+        val scaledAnchored = if (safeScale == 1.0) {
+            rawAnchored
+        } else {
+            rawAnchored.map { note ->
+                note.copy(
+                    startBeat = (note.startBeat * safeScale).toFloat(),
+                    durationBeats = (note.durationBeats * safeScale).toFloat()
+                )
+            }
+        }
+
         val resolvedBars = when (captureMode) {
             CaptureMode.FIXED_LENGTH -> (fixedBars ?: 4).coerceIn(1, 16)
             CaptureMode.FREE_LENGTH -> fixedBars?.coerceIn(1, 16)
                 ?: MusicalTheory.detectPhraseLengthBars(
-                    rawAnchored.map { (it.startBeat + it.durationBeats).toDouble() },
+                    scaledAnchored.map { (it.startBeat + it.durationBeats).toDouble() },
                     beatsPerBar = tsNum
                 )
         }
 
         val totalBeats = (resolvedBars * tsNum).toFloat()
-        val finalNotes = rawAnchored.map { n ->
+        val finalNotes = scaledAnchored.map { n ->
             val wrappedStart = ((n.startBeat % totalBeats) + totalBeats) % totalBeats
             val clampedDur = n.durationBeats.coerceAtMost((totalBeats - wrappedStart).coerceAtLeast(0.08f))
             n.copy(startBeat = wrappedStart, durationBeats = clampedDur)
@@ -908,6 +926,44 @@ class AudioEngineController(private val context: Context) {
             quantizeStrength = quantizeStrength,
             isDrumTrack = isDrumTrack
         )
+    }
+
+    /**
+     * Captures the first clip in a Set and, when the performance was played with the transport
+     * stopped, estimates its tempo and rescales the notes to that tempo.
+     */
+    fun captureFirstPerformanceToClip(
+        trackIndex: Int,
+        referenceBpm: Float,
+        quantizeGridBeats: Double = 0.0,
+        quantizeStrength: Float = 0.0f,
+        fixedBars: Int? = null,
+        captureMode: CaptureMode = CaptureMode.FREE_LENGTH,
+        timeSigNum: Int = currentTimeSigNum,
+        isDrumTrack: Boolean = false
+    ): FirstCaptureResult? {
+        val events = consumeEvents()
+        if (events.isEmpty()) return null
+
+        val tempo = TempoEstimator.estimate(events, referenceBpm)
+        val beatScale = if (tempo != null && referenceBpm > 0f) {
+            (tempo.bpm / referenceBpm).toDouble()
+        } else {
+            1.0
+        }
+        val clip = CaptureProcessor.buildCapturedClip(
+            events = events,
+            trackIndex = trackIndex,
+            timeSigNum = timeSigNum,
+            captureMode = captureMode,
+            fixedBars = fixedBars,
+            quantizeGridBeats = quantizeGridBeats,
+            quantizeStrength = quantizeStrength,
+            isDrumTrack = isDrumTrack,
+            beatScale = beatScale
+        ) ?: return null
+
+        return FirstCaptureResult(clip, tempo)
     }
 
     fun overdubRecentPerformanceIntoClip(
