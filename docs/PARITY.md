@@ -62,7 +62,7 @@ The matrix should ultimately be judged by this journey:
 | ID | Capability | Note reference | ZYNTRA current behavior | Status | Priority | Gap / next action |
 |---|---|---|---|---|---|---|
 | SL-01 | Set Library with local Sets and demo Sets | 3.2; video 00:09 | Library with local Sets, demo Sets, search, preview, autosave recovery | **Match** | — | Keep; ZYNTRA adds search/preview/autosave |
-| SL-02 | New Set opens Session View with three starter tracks | 3.1; video 00:21 | New Set creates **four** tracks: Drums, Bass, Synth, Keys | **Partial** | **P0** | Decide: reduce to 3, or make starter count explicit. Add acceptance test for starter track count/types |
+| SL-02 | New Set opens Session View with three starter tracks: drum, bass, melodic/sampler | 3.1, 4.1, 7.1, 7.4; video 00:21 | New Set creates **four** tracks: Drums, Bass, Synth, Keys; starter effects 1/0/2/1 | **Partial** | **P0** | Reduce to 3 slots (Drum Rack, bass, melodic/sampler); every starter track needs two audio effects per 7.1/7.4. Issue #1 |
 | SL-03 | Rename, duplicate, delete Set | 3.3; video 16:42 | Present in Set menu | **Match** | — | Add confirmation/undo policy for delete if missing |
 | SL-04 | Change Set artwork | 3.3; video 16:42 | Generative artwork; no artwork picker | **Missing** | **P2** | Add artwork seed/preset picker with persistence |
 | SL-05 | Set share/export as portable bundle | 3.3, 10.1; video 16:54 | Project JSON export/import through SAF; no share bundle | **Partial** | **P1** | Define ZYNTRA bundle format and Android share flow; keep JSON compatibility |
@@ -230,8 +230,8 @@ Priority: **6 P0**, **23 P1**, **16 P2**, **7 P3**, 51 retained/extra rows witho
 
 ### P0 — core parity blockers
 
-1. **SL-02** — align New Set starter tracks with Note’s three-track expectation, or make the
-   difference explicit in product positioning.
+1. **SL-02** — new Sets should start with three slots (Drum Rack, bass, melodic/sampler),
+   each carrying two audio effects, matching Note’s starter layout. Issue #1.
 2. **SV-11 / IV-13 / CN-01 / CN-02** — make clip creation/capture flow match Note:
    explicit fixed/free length, first-capture tempo/loop behavior, clear staging/Add semantics.
 3. **EX-03** — verify and fix full-Set export so it matches the intended scene-order render model.
@@ -265,6 +265,7 @@ Priority: **6 P0**, **23 P1**, **16 P2**, **7 P3**, 51 retained/extra rows witho
 | Platform | iOS | Current manual | Android adaptations are intentional |
 | Export formats | WAV/M4A | Current manual | ZYNTRA has WAV + MIDI/JSON; M4A is a gap |
 | Live version | 11.2+ | Current manual | Historical context only |
+| Starter track roles | Shows three tracks and opens on a Drum Rack | 4.1 sets three default tracks; 3.1 lists drum/bass/melodic/Sampler presets; 7.1 calls each Track Preset random | Treat drum → bass → melodic/sampler as observed slot categories; randomize the preset within each slot |
 
 ## How to use this matrix
 
