@@ -108,7 +108,7 @@ The matrix should ultimately be judged by this journey:
 | ID | Capability | Note reference | ZYNTRA current behavior | Status | Priority | Gap / next action |
 |---|---|---|---|---|---|---|
 | SS-01 | Metronome | 5.1; video 05:44 | Metronome toggle + engine command | **Match** | — | Test count-in/metronome timing |
-| SS-02 | Tempo | 5.2; video 05:49 | BPM 40–240 in tempo dialog | **Match** | — | Add tempo persistence and sync tests |
+| SS-02 | Tempo | 5.2; video 05:49 | BPM 40–240 in tempo dialog; New Set has no tempo prompt and starts at 120 | **Match** | — | Keep persistence/sync tests; first-capture inference covered by IV-13/CN-02 |
 | SS-03 | Key & scale | 5.3; video 05:55 | Root note and 12 scale types | **Match** | — | Add scale-aware pad/piano tests |
 | SS-04 | Swing and global quantization | Not in video | Swing + quantization controls | **Extra** | — | Retain; document that these are ZYNTRA additions |
 | SS-05 | Export Audio disabled when Set is empty | 5.4 | Export dialog opens regardless; export may fail/produce empty render | **Partial** | **P2** | Disable/annotate export when no clips; show clear empty-state reason |
@@ -129,7 +129,7 @@ The matrix should ultimately be judged by this journey:
 | IV-10 | User presets | 7.1.2 | No save-user-preset flow | **Missing** | **P1** | Add preset naming/save/delete with project compatibility |
 | IV-11 | Clip preview / “No Clip” state | 6.1; video 00:45 | Clip preview strip and empty state | **Match** | — | Verify empty, populated, playing states |
 | IV-12 | Capture, clear, overdub, duplicate, add | 8.1; video 01:19–02:29 | Capture, clear capture, overdub, duplicate clip | **Partial** | **P1** | Clarify/implement “Add” staging semantics and capture-state UI |
-| IV-13 | First captured clip sets tempo/loop | Video 01:45 | Duration/phrase length detected; BPM is not inferred | **Missing** | **P0** | Add tempo detection or explicitly document fixed BPM; add acceptance test |
+| IV-13 | First captured clip sets tempo/loop | Video 01:45 | First stopped-transport capture infers BPM and loop length; notes are rescaled to the inferred tempo | **Match** | — | Keep conservative fallback for sparse/rubato input; add automation acceptance flow |
 | IV-14 | Drum pad parameters | 7.2.2; video 02:46 | Volume, pitch, pan, decay, tone, send, start/end, mute, reverse, choke, color, rename | **Match** | — | Add parameter persistence tests |
 | IV-15 | Drum sample controls | 7.2.2/7.3; video 02:57 | Start/end, pitch, decay, tone, send; waveform display; mic recording | **Partial** | **P1** | Add transient auto-crop, waveform drag, gain gesture, pinch zoom, sample swap affordance |
 | IV-16 | Swap/browse samples | 7.3; video 03:52 | Sample browser, assign, built-in/user samples | **Match** | — | Verify recorded samples appear in browser |
@@ -148,7 +148,7 @@ The matrix should ultimately be judged by this journey:
 | ID | Capability | Note reference | ZYNTRA current behavior | Status | Priority | Gap / next action |
 |---|---|---|---|---|---|---|
 | CN-01 | Fixed-length and free-length capture | 8.1.1–8.1.2 | Capture mode settings and fixed bars; detection for free length | **Partial** | **P0** | Put mode/length choice in the capture flow, not only global settings |
-| CN-02 | Capture tempo from first performance | Video 01:45 | Phrase length detected; BPM unchanged | **Missing** | **P0** | Add onset/tempo estimate or explicitly define fixed project tempo |
+| CN-02 | Capture tempo from first performance | Video 01:45 | First capture can set BPM and loop; later captures keep the existing BPM | **Match** | — | Add regression coverage for existing-clip captures and weak input |
 | CN-03 | Overdub into existing clip | 8.1; video 01:51 | Overdub merge with timing alignment | **Match** | — | Add regression tests for overlapping notes |
 | CN-04 | Duplicate clip | Video 01:54 | Duplicate to next empty scene | **Match** | — | Add destination/full-grid behavior |
 | CN-05 | Expand/collapse MIDI editor | 8.2; video 06:50 | Full-screen piano-roll route; back navigation | **Partial** | **P2** | Add embedded/expandable editor state if Note-like flow matters |
@@ -202,9 +202,9 @@ The matrix should ultimately be judged by this journey:
 <!-- parity-summary:start -->
 | Status | Rows |
 |---|---:|
-| **Match** | 38 |
+| **Match** | 40 |
 | **Partial** | 23 |
-| **Missing** | 17 |
+| **Missing** | 15 |
 | **Different** | 7 |
 | **Extra** | 11 |
 | **Out of scope** | 6 |
@@ -212,7 +212,7 @@ The matrix should ultimately be judged by this journey:
 | **Verify** | 0 |
 | **Total** | 103 |
 
-Priority: **6 P0**, **23 P1**, **16 P2**, **7 P3**, 51 retained/extra rows without a parity priority.
+Priority: **4 P0**, **23 P1**, **16 P2**, **7 P3**, 51 retained/extra rows without a parity priority.
 
 | Area | Rows |
 |---|---:|
@@ -232,8 +232,8 @@ Priority: **6 P0**, **23 P1**, **16 P2**, **7 P3**, 51 retained/extra rows witho
 
 1. **SL-02** — new Sets should start with three slots (Drum Rack, bass, melodic/sampler),
    each carrying two audio effects, matching Note’s starter layout. Issue #1.
-2. **SV-11 / IV-13 / CN-01 / CN-02** — make clip creation/capture flow match Note:
-   explicit fixed/free length, first-capture tempo/loop behavior, clear staging/Add semantics.
+2. **SV-11 / CN-01** — make clip creation/capture flow match Note:
+   explicit fixed/free length and clear staging/Add semantics.
 3. **EX-03** — verify and fix full-Set export so it matches the intended scene-order render model.
 
 ### P1 — major workflow gaps
