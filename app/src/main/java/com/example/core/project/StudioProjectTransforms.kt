@@ -128,6 +128,9 @@ object EffectChainTransforms {
  */
 object StudioProjectTransforms {
 
+    fun hasAnyClipNotes(set: NoteSet): Boolean =
+        set.tracks.any { track -> track.clips.values.any { it.notes.isNotEmpty() } }
+
     fun quantizeClipNotes(
         clip: ClipModel,
         noteIds: Set<String>,
