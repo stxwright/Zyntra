@@ -96,7 +96,7 @@ class ProjectRepository(
         serializer.loadFromFile(file)
     }
 
-    suspend fun createNewSet(name: String, bpm: Float): NoteSet {
+    suspend fun createNewSet(name: String, bpm: Float = 120f): NoteSet {
         val set = DemoProjectsFactory.createEmptySet(name.ifBlank { "Untitled Set" }, bpm)
         return saveSet(set)
     }
